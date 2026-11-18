@@ -42,14 +42,56 @@ function formatLastResponseTime(timestamp: number, language: string) {
   }
 }
 
+// The terminal page forwards its hash query to the websocket: the session id
+// used to reattach to an existing session (e.g. /#terminal?session=<id>) and the
+// serial port parameters (e.g. /#terminal?port=/dev/ttyUSB0&baud=115200) used to
+// describe a new serial session.
+const terminalQueryKeys = ['session', 'port', 'baud', 'parity', 'flowControl', 'dataBits', 'stopBits'];
+
+function getTerminalQuery() {
+  const urls = window.location.href.split('?');
+  if (urls.length < 2) return new URLSearchParams();
+
+  return new URLSearchParams(urls[1]);
+}
+
+function getTerminalWsUrl() {
+  const url = `${getBaseUrl('ws')}/api/vm/terminal`;
+  const source = getTerminalQuery();
+  const params = new URLSearchParams();
+
+  for (const key of terminalQueryKeys) {
+    const value = source.get(key);
+    if (value) {
+      params.set(key, value);
+    }
+  }
+
+  const query = params.toString();
+  return query ? `${url}?${query}` : url;
+}
+
+// The backend uses these application-defined close codes when another page
+// takes over the session, when the session is closed from the settings page or
+// when the session ends on the device side.
+const terminalTakenOverCode = 4409;
+const terminalClosedCode = 4410;
+const terminalSessionEndedCode = 4411;
+const terminalAppCloseCodeMin = 4000;
+const terminalAppCloseCodeMax = 4999;
+
 export const Terminal = () => {
   const { t, i18n } = useTranslation();
   const [notify, contextHolder] = notification.useNotification();
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [isDisconnected, setIsDisconnected] = useState(false);
+  const [closedReason, setClosedReason] = useState<
+    'unavailable' | 'takenOver' | 'closed' | 'ended' | 'remoteClosed' | null
+  >(null);
   const lastResponseAtRef = useRef(Date.now());
   const disconnectedTimerRef = useRef<number | undefined>(undefined);
   const language = i18n.resolvedLanguage || i18n.language;
+  const sessionID = getTerminalQuery().get('session');
 
   const stopDisconnectedTimer = useCallback(() => {
     if (disconnectedTimerRef.current !== undefined) {
@@ -81,11 +123,15 @@ export const Terminal = () => {
     terminal.open(terminalEle);
     fitAddon.fit();
 
-    const url = `${getBaseUrl('ws')}/api/vm/terminal`;
+    // A session id in the page URL means "reattach to this session"; without it
+    // a new shell is created.
+    const isReconnect = Boolean(getTerminalQuery().get('session'));
+    const url = getTerminalWsUrl();
     const ws = new WebSocket(url);
     let isPicocomRunning = false;
     let isDisposed = false;
     let hasDisconnected = false;
+    let hasOpened = false;
     let picocomTimer: number | undefined;
     let closeTimer: number | undefined;
     let heartbeatTimer: number | undefined;
@@ -93,6 +139,26 @@ export const Terminal = () => {
     lastResponseAtRef.current = Date.now();
 
     ws.addEventListener('close', (event) => {
+      if (!hasOpened) {
+        setClosedReason('unavailable');
+        return;
+      }
+
+      if (event.code === terminalTakenOverCode) {
+        setClosedReason('takenOver');
+        return;
+      }
+
+      if (event.code === terminalClosedCode) {
+        setClosedReason('closed');
+        return;
+      }
+
+      if (event.code === terminalSessionEndedCode) {
+        setClosedReason('ended');
+        return;
+      }
+
       if (event.code === 4401) {
         notifyAuthExpired();
         return;
@@ -103,6 +169,13 @@ export const Terminal = () => {
         // account lets the route guard move away from a shell the account may
         // no longer use.
         notifyAuthRefresh();
+        return;
+      }
+
+      // Any other application-defined close means the server actively dropped
+      // the connection; show that instead of leaving a frozen terminal.
+      if (event.code >= terminalAppCloseCodeMin && event.code <= terminalAppCloseCodeMax) {
+        setClosedReason('remoteClosed');
       }
     });
 
@@ -168,10 +241,7 @@ export const Terminal = () => {
     const runPicocom = () => {
       if (isDisposed || ws.readyState !== WebSocket.OPEN) return;
 
-      const urls = window.location.href.split('?');
-      if (urls.length < 2) return;
-
-      const searchParams = new URLSearchParams(urls[1]);
+      const searchParams = getTerminalQuery();
       const port = searchParams.get('port');
       const baud = searchParams.get('baud');
       const parity = searchParams.get('parity');
@@ -249,6 +319,8 @@ export const Terminal = () => {
     ws.onopen = () => {
       if (isDisposed) return;
 
+      hasOpened = true;
+      setClosedReason(null);
       lastResponseAtRef.current = Date.now();
       setIsDisconnected(false);
       terminal.options.disableStdin = false;
@@ -260,9 +332,21 @@ export const Terminal = () => {
 
       sendSize();
       sendHeartbeat();
-      picocomTimer = window.setTimeout(runPicocom, 300);
+      if (!isReconnect) {
+        picocomTimer = window.setTimeout(runPicocom, 300);
+      }
     };
-    ws.onclose = showDisconnectedNotification;
+    ws.onclose = (event) => {
+      // A page that never opened, lost the session to another page, lost its
+      // login or was closed by the server shows its own overlay instead; only a
+      // live terminal that goes silent is treated as unresponsive.
+      if (!hasOpened) return;
+      if (event.code >= terminalAppCloseCodeMin && event.code <= terminalAppCloseCodeMax) {
+        return;
+      }
+
+      showDisconnectedNotification();
+    };
     ws.addEventListener('message', handleMessage);
 
     window.addEventListener('resize', resizeScreen, false);
@@ -285,6 +369,34 @@ export const Terminal = () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   }, [connectionAttempt, language, notify, stopDisconnectedTimer, t]);
+
+  function openNewTerminal() {
+    window.open('/#terminal', '_blank');
+  }
+
+  function reconnectSession() {
+    window.location.reload();
+  }
+
+  let closedTitle = t('terminal.sessionUnavailable');
+  let closedHint = '';
+  let canReconnect = false;
+
+  if (closedReason === 'takenOver') {
+    closedTitle = t('terminal.takenOver');
+    closedHint = t('terminal.takenOverHint');
+    canReconnect = Boolean(sessionID);
+  } else if (closedReason === 'closed') {
+    closedTitle = t('terminal.closedRemotely');
+    closedHint = t('terminal.closedRemotelyHint');
+  } else if (closedReason === 'ended') {
+    closedTitle = t('terminal.sessionEnded');
+    closedHint = t('terminal.sessionEndedHint');
+  } else if (closedReason === 'remoteClosed') {
+    closedTitle = t('terminal.remoteClosed');
+    closedHint = t('terminal.remoteClosedHint');
+    canReconnect = Boolean(sessionID);
+  }
 
   return (
     <>
@@ -314,6 +426,28 @@ export const Terminal = () => {
                   {t('terminal.reconnect')}
                 </Button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {closedReason && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+            <div className="flex max-w-[420px] flex-col items-center gap-3 rounded-lg bg-neutral-900/90 px-8 py-6 text-center">
+              <div className="text-lg font-medium text-white">{closedTitle}</div>
+
+              {closedHint && (
+                <div className="text-sm text-neutral-400">{closedHint}</div>
+              )}
+
+              {canReconnect ? (
+                <Button type="primary" onClick={reconnectSession}>
+                  {t('terminal.reconnect')}
+                </Button>
+              ) : (
+                <Button type="primary" onClick={openNewTerminal}>
+                  {t('terminal.newTerminal')}
+                </Button>
+              )}
             </div>
           </div>
         )}
