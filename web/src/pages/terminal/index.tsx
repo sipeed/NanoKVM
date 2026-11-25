@@ -18,6 +18,7 @@ const heartbeatDelay = 250;
 const heartbeatTimeout = 1000;
 const heartbeatPing = JSON.stringify({ type: 'ping' });
 const heartbeatPong = '{"type":"pong"}';
+const terminalSessionIDType = 'session';
 
 function formatLastResponseTime(timestamp: number, language: string) {
   const date = new Date(timestamp);
@@ -49,10 +50,10 @@ function formatLastResponseTime(timestamp: number, language: string) {
 const terminalQueryKeys = ['session', 'port', 'baud', 'parity', 'flowControl', 'dataBits', 'stopBits'];
 
 function getTerminalQuery() {
-  const urls = window.location.href.split('?');
-  if (urls.length < 2) return new URLSearchParams();
+  const queryStart = window.location.hash.indexOf('?');
+  if (queryStart < 0) return new URLSearchParams();
 
-  return new URLSearchParams(urls[1]);
+  return new URLSearchParams(window.location.hash.slice(queryStart + 1));
 }
 
 function getTerminalWsUrl() {
@@ -69,6 +70,27 @@ function getTerminalWsUrl() {
 
   const query = params.toString();
   return query ? `${url}?${query}` : url;
+}
+
+function rememberTerminalSession(sessionID: string) {
+  updateTerminalSessionURL(sessionID);
+}
+
+function updateTerminalSessionURL(sessionID: string | null) {
+  const url = new URL(window.location.href);
+  const hashRoute = url.hash.split('?')[0] || '#terminal';
+  const params = getTerminalQuery();
+  if (sessionID) {
+    params.set('session', sessionID);
+  } else {
+    params.delete('session');
+  }
+  url.hash = params.size > 0 ? `${hashRoute}?${params.toString()}` : hashRoute;
+  window.history.replaceState(
+    window.history.state,
+    '',
+    url.toString()
+  );
 }
 
 // The backend uses these application-defined close codes when another page
@@ -91,7 +113,14 @@ export const Terminal = () => {
   const lastResponseAtRef = useRef(Date.now());
   const disconnectedTimerRef = useRef<number | undefined>(undefined);
   const language = i18n.resolvedLanguage || i18n.language;
-  const sessionID = getTerminalQuery().get('session');
+  const [sessionID, setSessionID] = useState(() => getTerminalQuery().get('session'));
+  const sessionIDRef = useRef(sessionID);
+
+  const clearTerminalSession = useCallback(() => {
+    sessionIDRef.current = null;
+    setSessionID(null);
+    updateTerminalSessionURL(null);
+  }, []);
 
   const stopDisconnectedTimer = useCallback(() => {
     if (disconnectedTimerRef.current !== undefined) {
@@ -151,11 +180,13 @@ export const Terminal = () => {
 
       if (event.code === terminalClosedCode) {
         setClosedReason('closed');
+        clearTerminalSession();
         return;
       }
 
       if (event.code === terminalSessionEndedCode) {
         setClosedReason('ended');
+        clearTerminalSession();
         return;
       }
 
@@ -262,7 +293,8 @@ export const Terminal = () => {
     };
 
     const exitPicocom = () => {
-      if (ws.readyState === WebSocket.OPEN && isPicocomRunning) {
+      // The PTY outlives this page so a reconnect can resume its serial console.
+      if (ws.readyState === WebSocket.OPEN && isPicocomRunning && !sessionIDRef.current) {
         ws.send('\x01\x18');
         isPicocomRunning = false;
       }
@@ -304,6 +336,28 @@ export const Terminal = () => {
       if (event.data === heartbeatPong) {
         event.stopImmediatePropagation();
       }
+
+      if (typeof event.data === 'string') {
+        try {
+          const message = JSON.parse(event.data) as { type?: string; sessionId?: string };
+          if (
+            message.type === terminalSessionIDType &&
+            typeof message.sessionId === 'string' &&
+            message.sessionId.length > 0
+          ) {
+            event.stopImmediatePropagation();
+            if (isDisposed) return;
+            rememberTerminalSession(message.sessionId);
+            sessionIDRef.current = message.sessionId;
+            setSessionID(message.sessionId);
+            lastResponseAtRef.current = Date.now();
+            return;
+          }
+        } catch {
+          // Regular terminal output is not a control message.
+        }
+      }
+
       if (isDisposed || hasDisconnected) return;
 
       lastResponseAtRef.current = Date.now();
@@ -368,7 +422,7 @@ export const Terminal = () => {
       window.removeEventListener('resize', resizeScreen, false);
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
-  }, [connectionAttempt, language, notify, stopDisconnectedTimer, t]);
+  }, [clearTerminalSession, connectionAttempt, language, notify, stopDisconnectedTimer, t]);
 
   function openNewTerminal() {
     window.open('/#terminal', '_blank');
