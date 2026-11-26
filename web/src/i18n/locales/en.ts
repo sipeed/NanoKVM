@@ -492,7 +492,13 @@ const en = {
         renameTitle: 'Rename terminal',
         renamePlaceholder: 'Leave empty to use the default name',
         renameOk: 'Save',
-        renameCancel: 'Cancel'
+        renameCancel: 'Cancel',
+        sessionLimit: 'Terminal session limit',
+        sessionLimitHint: 'Set the maximum number of sessions; enter 0 for unlimited sessions.',
+        maxSessions: 'Maximum sessions',
+        sessionsUnit: 'sessions',
+        saveSessionLimit: 'Save',
+        sessionLimitSaved: 'Terminal session limit saved'
       },
       about: {
         title: 'About NanoKVM',

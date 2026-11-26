@@ -19,6 +19,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"NanoKVM-Server/authn"
+	"NanoKVM-Server/config"
 	"NanoKVM-Server/middleware"
 	"NanoKVM-Server/proto"
 )
@@ -28,7 +29,6 @@ const (
 	terminalKindSerial = "serial"
 
 	maxTerminalSessionUserAgent = 256
-	maxTerminalSessions         = 8
 	// terminalOutputBufferSize bounds the output kept for replaying recent
 	// terminal history when a page reattaches to a detached session.
 	terminalOutputBufferSize = 256 * 1024
@@ -404,9 +404,13 @@ func truncate(value string, limit int) string {
 }
 
 func (r *terminalSessionRegistry) add(session *terminalSession) bool {
+	return r.addWithLimit(session, config.GetMaxTerminalSessions())
+}
+
+func (r *terminalSessionRegistry) addWithLimit(session *terminalSession, maxSessions int) bool {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
-	if len(r.sessions) >= maxTerminalSessions {
+	if maxSessions > 0 && len(r.sessions) >= maxSessions {
 		return false
 	}
 
@@ -418,7 +422,8 @@ func (r *terminalSessionRegistry) hasCapacity() bool {
 	r.mutex.RLock()
 	defer r.mutex.RUnlock()
 
-	return len(r.sessions) < maxTerminalSessions
+	maxSessions := config.GetMaxTerminalSessions()
+	return maxSessions == 0 || len(r.sessions) < maxSessions
 }
 
 func (r *terminalSessionRegistry) remove(id string) {
