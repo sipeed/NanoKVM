@@ -16,14 +16,27 @@ func Read() (*Config, error) {
 		return nil, err
 	}
 
-	var conf Config
-
-	if err := yaml.Unmarshal(data, &conf); err != nil {
+	conf, err := parse(data)
+	if err != nil {
 		log.Fatalf("failed to unmarshal config: %v", err)
 		return nil, err
 	}
 
 	log.Debugf("read %s successfully", ConfigurationFile)
+	return conf, nil
+}
+
+// parse decodes a configuration file. Fields missing from older files keep
+// their defaults, so a later Write does not persist zero values for them.
+// For example, a file without a terminal section must not become
+// maxSessions: 0, which means unlimited.
+func parse(data []byte) (*Config, error) {
+	conf := Config{
+		Terminal: Terminal{MaxSessions: DefaultMaxTerminalSessions},
+	}
+	if err := yaml.Unmarshal(data, &conf); err != nil {
+		return nil, err
+	}
 	return &conf, nil
 }
 

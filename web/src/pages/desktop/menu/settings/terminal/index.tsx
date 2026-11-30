@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Divider, Input, Modal, Spin, Tooltip, message } from 'antd';
+import { useAuth } from '@/contexts/auth.ts';
+import { Button, Divider, Input, InputNumber, message, Modal, Spin, Tooltip } from 'antd';
 import clsx from 'clsx';
 import {
   PencilIcon,
@@ -103,7 +104,7 @@ const SessionRow = ({ session, now, closing, onRename, onReconnect, onClose }: S
               </>
             )}
             <Tooltip title={session.userAgent || '-'} placement="top" mouseEnterDelay={0.4}>
-              <span className="truncate cursor-default">{session.clientIp || '-'}</span>
+              <span className="cursor-default truncate">{session.clientIp || '-'}</span>
             </Tooltip>
             <span>·</span>
             <span className="flex shrink-0 items-center space-x-1">
@@ -113,7 +114,11 @@ const SessionRow = ({ session, now, closing, onRename, onReconnect, onClose }: S
                   session.attached ? 'bg-green-500' : 'bg-neutral-500'
                 )}
               />
-              <span>{session.attached ? t('settings.terminal.attached') : t('settings.terminal.detached')}</span>
+              <span>
+                {session.attached
+                  ? t('settings.terminal.attached')
+                  : t('settings.terminal.detached')}
+              </span>
             </span>
           </div>
 
@@ -160,9 +165,13 @@ const SessionRow = ({ session, now, closing, onRename, onReconnect, onClose }: S
 
 export const TerminalSessions = () => {
   const { t } = useTranslation();
+  const { hasPermission } = useAuth();
   const [modal, contextHolder] = Modal.useModal();
 
   const [sessions, setSessions] = useState<TerminalSession[]>([]);
+  const [maxSessions, setMaxSessions] = useState(8);
+  const [isConfigLoading, setIsConfigLoading] = useState(true);
+  const [isConfigSaving, setIsConfigSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [closingId, setClosingId] = useState('');
@@ -172,6 +181,28 @@ export const TerminalSessions = () => {
 
   const silentRefreshRef = useRef(false);
   const mountedRef = useRef(true);
+
+  const canManageConfig = hasPermission('device');
+
+  const loadConfig = useCallback(() => {
+    setIsConfigLoading(true);
+    api
+      .getTerminalSessionConfig()
+      .then((rsp) => {
+        if (!mountedRef.current) return;
+        if (rsp.code !== 0) {
+          message.error(rsp.msg || t('settings.terminal.failed'));
+          return;
+        }
+        setMaxSessions(rsp.data?.maxSessions ?? 8);
+      })
+      .catch(() => {
+        if (mountedRef.current) message.error(t('settings.terminal.failed'));
+      })
+      .finally(() => {
+        if (mountedRef.current) setIsConfigLoading(false);
+      });
+  }, [t]);
 
   const load = useCallback(
     (silent = false) => {
@@ -209,6 +240,7 @@ export const TerminalSessions = () => {
   useEffect(() => {
     mountedRef.current = true;
     load();
+    loadConfig();
 
     const refreshTimer = window.setInterval(() => load(true), refreshInterval);
     const clockTimer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -218,14 +250,31 @@ export const TerminalSessions = () => {
       window.clearInterval(refreshTimer);
       window.clearInterval(clockTimer);
     };
-  }, [load]);
+  }, [load, loadConfig]);
+
+  async function saveConfig() {
+    if (!canManageConfig || isConfigSaving) return;
+
+    setIsConfigSaving(true);
+    try {
+      const rsp = await api.setTerminalSessionConfig({ maxSessions });
+      if (rsp.code !== 0) {
+        message.error(rsp.msg || t('settings.terminal.failed'));
+        return;
+      }
+      setMaxSessions(rsp.data?.maxSessions ?? maxSessions);
+      message.success(t('settings.terminal.sessionLimitSaved'));
+    } catch {
+      message.error(t('settings.terminal.failed'));
+    } finally {
+      if (mountedRef.current) setIsConfigSaving(false);
+    }
+  }
 
   function closeSession(session: TerminalSession) {
     modal.confirm({
       title: t('settings.terminal.closeTitle'),
-      content: (
-        <span className="text-sm text-neutral-400">{t('settings.terminal.closeDesc')}</span>
-      ),
+      content: <span className="text-sm text-neutral-400">{t('settings.terminal.closeDesc')}</span>,
       okText: t('settings.terminal.closeOk'),
       cancelText: t('settings.terminal.closeCancel'),
       okButtonProps: { danger: true },
@@ -323,6 +372,38 @@ export const TerminalSessions = () => {
 
       <div className="flex flex-col space-y-4">
         <span className="text-xs text-neutral-500">{t('settings.terminal.description')}</span>
+
+        <div className="flex w-full flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col space-y-1">
+            <span className="text-sm">{t('settings.terminal.sessionLimit')}</span>
+            <span className="text-xs text-neutral-500">
+              {t('settings.terminal.sessionLimitHint')}
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-start gap-3">
+            <InputNumber
+              min={0}
+              precision={0}
+              value={maxSessions}
+              disabled={isConfigLoading || !canManageConfig}
+              addonAfter={t('settings.terminal.sessionsUnit')}
+              onChange={(value) => {
+                if (value !== null) setMaxSessions(value);
+              }}
+            />
+            {canManageConfig && (
+              <Button
+                type="primary"
+                loading={isConfigSaving}
+                disabled={isConfigLoading || maxSessions < 0}
+                onClick={saveConfig}
+              >
+                {t('settings.terminal.saveSessionLimit')}
+              </Button>
+            )}
+          </div>
+        </div>
 
         {isLoading && sessions.length === 0 ? (
           <div className="flex items-center justify-center py-10">

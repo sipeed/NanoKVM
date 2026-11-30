@@ -8,12 +8,19 @@ import { webTitleAtom } from '@/jotai/settings.ts';
 
 type HeadProps = {
   title?: string;
+  pageTitle?: string;
+  pageTitleSuffix?: string;
   description?: string;
 };
 
 const helmetData = new HelmetData({});
 
-export const Head = ({ title = '', description = '' }: HeadProps = {}) => {
+export const Head = ({
+  title = '',
+  pageTitle = '',
+  pageTitleSuffix = '',
+  description = ''
+}: HeadProps = {}) => {
   const [webTitle, setWebTitle] = useAtom(webTitleAtom);
   const auth = useOptionalAuth();
 
@@ -30,7 +37,15 @@ export const Head = ({ title = '', description = '' }: HeadProps = {}) => {
   return (
     <Helmet
       helmetData={helmetData}
-      title={webTitle ? webTitle : title ? `${title} - NanoKVM` : undefined}
+      title={
+        pageTitle
+          ? `${pageTitle}${pageTitleSuffix ? ` ${pageTitleSuffix}` : ''} - ${webTitle || 'NanoKVM'}`
+          : webTitle
+            ? webTitle
+            : title
+              ? `${title} - NanoKVM`
+              : undefined
+      }
       defaultTitle={webTitle}
     >
       <meta name="description" content={description} />
