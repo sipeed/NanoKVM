@@ -11,20 +11,29 @@ hex2mac() {
 	done | tr '[:upper:]' '[:lower:]'
 }
 
-read_efuse_ethmac() {
-	local bytes stored_crc mac crc octet bit
-	bytes=$(hexdump -v -s 64 -n 12 -e '1/1 "%02x "' /sys/class/cvi-base/base_efuse_shadow) || return 1
+read_efuse_mac() {
+	local role="$1" bytes stored_crc crc octet bit payload=
+	[ -r /sys/class/cvi-base/base_efuse_shadow ] || return 1
+
+	bytes=$(hexdump -v -n 100 -e '1/1 "%02x "' /sys/class/cvi-base/base_efuse_shadow) || return 1
 	set -- $bytes
-	if [ "$#" -ne 12 ]; then
-		echo "Incomplete Ethernet MAC eFuse record" >&2
+	if [ "$#" -ne 100 ]; then
+		echo "Incomplete MAC eFuse record" >&2
 		return 1
 	fi
-	stored_crc=$((0x${11}${12}))
-	set -- "$1" "$2" "$3" "$4" "$9" "${10}"
-	mac="$1:$2:$3:$4:$5:$6"
-	if [ "$mac" = 00:00:00:00:00:00 ] && [ "$stored_crc" -eq 0 ]; then
-		return 1
-	fi
+	shift 64
+
+	while [ "$#" -gt 4 ]; do
+		payload="$payload $1 $2 $3 $4"
+		shift 8
+	done
+
+	case "$payload $*" in
+		*[1-9a-f]*) ;;
+		*) return 1 ;;
+	esac
+	stored_crc=$((0x$3$4))
+	set -- $payload "$1" "$2"
 
 	crc=65535
 	for octet in "$@"; do
@@ -38,13 +47,23 @@ read_efuse_ethmac() {
 			crc=$((crc & 0xffff))
 		done
 	done
-	if [ "$crc" -ne "$stored_crc" ] || [ $((0x$1 & 3)) -ne 0 ] ||
-	   [ "$mac" = 00:00:00:00:00:00 ] || [ $((0x$4$5$6)) -gt $((0xfffffd)) ]; then
-		echo "Invalid Ethernet MAC eFuse record" >&2
+	if [ "$crc" -ne "$stored_crc" ]; then
+		echo "Invalid MAC eFuse CRC" >&2
 		return 1
 	fi
-	printf '%s\n' "$mac"
+	case "$role" in
+		eth0) ;;
+		rndis) shift 6 ;;
+		ncm) shift 12 ;;
+		*) return 1 ;;
+	esac
+	printf '%s:%s:%s:%s:%s:%s\n' "$1" "$2" "$3" "$4" "$5" "$6"
 }
+
+if [ "$1" = read-mac ]; then
+	read_efuse_mac "$2"
+	exit $?
+fi
 
 if [ "${1}" = start ]
 then
@@ -73,7 +92,7 @@ then
 	if [ -s /boot/eth.mac ]; then
 		new_ethmac=$(tr -d '[:space:]' < /boot/eth.mac)
 	fi
-	if [ -z "$new_ethmac" ] && ! new_ethmac=$(read_efuse_ethmac); then
+	if [ -z "$new_ethmac" ] && ! new_ethmac=$(read_efuse_mac eth0); then
 		# Older images copied base_uid verbatim to /device_key_legacy.
 		uid_file=/device_key_legacy
 		[ -s "$uid_file" ] || uid_file=/sys/class/cvi-base/base_uid
@@ -89,19 +108,5 @@ then
 			echo "ethernet mac address: ${new_ethmac}"
 		fi
 		ifconfig eth0 up
-	fi
-
-	if [ -e /boot/usb.rndis0 ]
-	then
-		if [ -e /boot/usb.rndis0.mac ]
-		then
-			new_rndismac=$(cat /boot/usb.rndis0.mac)
-		else
-			new_rndismac=$(hex2mac 06$(sha512sum /sys/class/cvi-base/base_uid | head -c 10))
-		fi
-		ifconfig usb0 down
-		ip link set usb0 address ${new_rndismac}
-		ifconfig usb0 up
-		echo "rndis mac address: ${new_rndismac}"
 	fi
 fi

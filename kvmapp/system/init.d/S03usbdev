@@ -1,6 +1,21 @@
 #!/bin/sh
 # kvmhwd Rev2.2
 
+configure_usb_macs() {
+    local mode="$1" dev_mac="$2" fallback_mac="$3"
+    local function_dir="functions/$mode.usb0" link="configs/c.1/$mode.usb0" host_mac
+
+    if [ ! -d "$function_dir" ]; then
+        mkdir "$function_dir" || return 1
+        [ -z "$dev_mac" ] || printf '%s\n' "$dev_mac" > "$function_dir/dev_addr"
+    fi
+
+    host_mac=$(/kvmapp/system/init.d/S10uuid read-mac "$mode") || host_mac=$fallback_mac
+    if [ -n "$host_mac" ] && [ "$host_mac" != "$(cat "$function_dir/host_addr")" ]; then
+        rm -f "$link" && printf '%s\n' "$host_mac" > "$function_dir/host_addr"
+    fi
+}
+
 start_usb_dev(){
     . /etc/profile
     echo "usb mode: device"
@@ -39,11 +54,9 @@ start_usb_dev(){
     mkdir configs/c.1/strings/0x409
     echo "NanoKVM" >  configs/c.1/strings/0x409/configuration
 
-    # Deterministic gadget MACs from the chip UID so the host-side RNDIS/NCM
-    # interface keeps a STABLE MAC across re-enumeration/reboot. Without this
-    # the kernel assigns a random dev_addr/host_addr on every bind, so the
-    # attached PC sees a brand-new network adapter (and MAC) each time.
-    usb_uid=$(sha512sum /sys/class/cvi-base/base_uid | head -c 4)
+    # Use the chip UID for the device MAC and the fallback host MAC.
+    usb_uid_hash=$(sha512sum /sys/class/cvi-base/base_uid)
+    usb_uid=$(printf '%.4s' "$usb_uid_hash")
     if [ -n "$usb_uid" ]
     then
         usb_dev_mac="48:da:35:6e:${usb_uid%??}:${usb_uid#??}"
@@ -52,23 +65,26 @@ start_usb_dev(){
 
     if [ -e /boot/usb.ncm ]
     then
-        mkdir functions/ncm.usb0
-        [ -n "$usb_dev_mac" ]  && echo "$usb_dev_mac"  > functions/ncm.usb0/dev_addr
-        [ -n "$usb_host_mac" ] && echo "$usb_host_mac" > functions/ncm.usb0/host_addr
+        configure_usb_macs ncm "$usb_dev_mac" "$usb_host_mac"
         echo WINNCM > functions/ncm.usb0/os_desc/interface.ncm/compatible_id
-        ln -s functions/ncm.usb0 configs/c.1/
+        [ -L configs/c.1/ncm.usb0 ] || ln -s functions/ncm.usb0 configs/c.1/
     else
         if [ -e /boot/usb.rndis0 ]
         then
-                mkdir functions/rndis.usb0
-                [ -n "$usb_dev_mac" ]  && echo "$usb_dev_mac"  > functions/rndis.usb0/dev_addr
-                [ -n "$usb_host_mac" ] && echo "$usb_host_mac" > functions/rndis.usb0/host_addr
+                if [ -n "$usb_uid_hash" ]; then
+                        usb_dev_mac=$(printf '06%.10s\n' "$usb_uid_hash" | sed 's/../&:/g;s/:$//')
+                fi
+                if [ -s /boot/usb.rndis0.mac ]; then
+                        rndis_override=$(tr -d '[:space:]' < /boot/usb.rndis0.mac)
+                        usb_dev_mac=${rndis_override:-$usb_dev_mac}
+                fi
+                configure_usb_macs rndis "$usb_dev_mac" "$usb_host_mac"
                 echo e0 > functions/rndis.usb0/class
                 echo 01 > functions/rndis.usb0/subclass
                 echo 03 > functions/rndis.usb0/protocol
                 echo RNDIS > functions/rndis.usb0/os_desc/interface.rndis/compatible_id
                 echo 5162001 > functions/rndis.usb0/os_desc/interface.rndis/sub_compatible_id
-                ln -s functions/rndis.usb0 configs/c.1/
+                [ -L configs/c.1/rndis.usb0 ] || ln -s functions/rndis.usb0 configs/c.1/
         fi
     fi
 
@@ -159,7 +175,10 @@ start_usb_dev(){
     fi
 
     ls /sys/class/udc/ | cat > UDC
-    echo device > /proc/cviusb/otg_role
+    echo device > /proc/cviusb/otg_role || return 1
+    if [ -e /boot/usb.rndis0 ]; then
+        ifconfig usb0 up
+    fi
 }
 
 start_usb_host(){
