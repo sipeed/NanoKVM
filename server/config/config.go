@@ -48,12 +48,10 @@ func SetTerminalSessionsConfig(value int) error {
 
 	conf := *GetInstance()
 	conf.Terminal.MaxSessions = value
-	conf.Terminal.Unlimited = false
 	if err := Write(&conf); err != nil {
 		return err
 	}
 	instance.Terminal.MaxSessions = value
-	instance.Terminal.Unlimited = false
 	storeMaxTerminalSessions(value)
 	return nil
 }

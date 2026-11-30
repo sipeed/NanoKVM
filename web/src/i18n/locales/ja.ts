@@ -392,7 +392,30 @@ const ja = {
       flowControlHard: 'ハードウェア',
       dataBits: 'データビット',
       stopBits: 'ストップビット',
-      confirm: 'OK'
+      confirm: 'OK',
+      sessionUnavailable: 'このターミナルセッションは終了したか、存在しません',
+      sessionLimit: 'ターミナルセッション数の上限に達しました',
+      sessionLimitHint: '別のターミナルを開く前に、既存のターミナルセッションを閉じてください。',
+      newTerminal: '新しいターミナルを開く',
+      selectSession: 'ターミナルセッションを選択',
+      newSession: '新しいセッション',
+      noSessions: '以前のセッションはありません',
+      reuseHint: '接続中のセッションを再利用すると、そのページから引き継ぎます。',
+      takenOver: 'このターミナルセッションは別のページで開かれています',
+      takenOverHint: 'セッションは一度に 1 つのページでのみ使用できます。',
+      unresponsive: 'ターミナルが応答していません',
+      lastResponse: 'ターミナルの最終応答: {{time}}（{{seconds}} 秒前）',
+      reconnect: '再接続',
+      refreshPage: 'ページを更新',
+      closedRemotely: 'このターミナルセッションは設定ページから閉じられました',
+      closedRemotelyHint:
+        'セッションはリモートで閉じられました。続行するには新しいターミナルを開いてください。',
+      sessionEnded: 'ターミナルセッションが終了しました',
+      sessionEndedHint:
+        'セッションはデバイス上で終了しました。続行するには新しいターミナルを開いてください。',
+      remoteClosed: 'リモートデバイスによって切断されました',
+      remoteClosedHint:
+        '接続はリモートで閉じられました。続行するには再接続するか、新しいターミナルを開いてください。'
     },
     wol: {
       title: 'Wake-on-LAN',
@@ -424,6 +447,45 @@ const ja = {
       cancelBtn: 'いいえ'
     },
     settings: {
+      terminal: {
+        sessionLimitHint: 'セッションの最大数を設定します。0 は無制限です。',
+        sessionLimit: 'ターミナルセッション数の上限',
+        maxSessions: 'セッションの最大数',
+        sessionsUnit: 'セッション',
+        saveSessionLimit: '保存',
+        sessionLimitSaved: 'ターミナルセッション数の上限を保存しました',
+        title: 'ターミナル',
+        description:
+          '任意のページまたはブラウザーから開いた Web ターミナルを管理します。セッションを閉じると、そのターミナルページはすぐに切断されます。',
+        refresh: '更新',
+        empty: '現在開いているターミナルセッションはありません',
+        shell: 'NanoKVM ターミナル',
+        serial: 'シリアルターミナル',
+        serialParams: '{{port}} @ {{baud}}',
+        close: '閉じる',
+        closeTitle: 'このターミナルを閉じますか？',
+        closeDesc: 'ターミナルページはすぐに切断されます。',
+        closeOk: '閉じる',
+        closeCancel: 'キャンセル',
+        failed: '操作に失敗しました',
+        startedAt: 'セッション開始: {{time}}（{{duration}} 前）',
+        elapsedSeconds: '{{seconds}} 秒',
+        elapsedMinutes: '{{minutes}} 分',
+        elapsedHours: '{{hours}} 時間 {{minutes}} 分',
+        reconnect: '再接続',
+        attached: '接続中',
+        detached: '切断済み',
+        reconnectTitle: 'このターミナルを引き継ぎますか？',
+        reconnectDesc:
+          'このセッションは別のページで接続されています。再接続すると、そのページは切断されます。',
+        reconnectOk: '再接続',
+        reconnectCancel: 'キャンセル',
+        rename: '名前を変更',
+        renameTitle: 'ターミナルの名前を変更',
+        renamePlaceholder: '既定の名前を使用するには空欄のままにします',
+        renameOk: '保存',
+        renameCancel: 'キャンセル'
+      },
       title: '設定',
       mcp: {
         title: 'MCP サービス',

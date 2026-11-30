@@ -17,8 +17,7 @@ type Config struct {
 }
 
 type Terminal struct {
-	MaxSessions int  `yaml:"maxSessions"`
-	Unlimited   bool `yaml:"unlimited,omitempty"` // legacy setting, migrated to maxSessions=0
+	MaxSessions int `yaml:"maxSessions"`
 }
 
 type Logger struct {

@@ -18,7 +18,6 @@ import (
 	"github.com/gorilla/websocket"
 	log "github.com/sirupsen/logrus"
 
-	"NanoKVM-Server/authn"
 	"NanoKVM-Server/config"
 	"NanoKVM-Server/middleware"
 	"NanoKVM-Server/proto"
@@ -472,9 +471,6 @@ func (s *Service) GetTerminalSessions(c *gin.Context) {
 	sessions := terminalSessions.list()
 	infos := make([]proto.TerminalSessionInfo, 0, len(sessions))
 	for _, session := range sessions {
-		if !canAccessTerminalSession(c, session) {
-			continue
-		}
 		infos = append(infos, proto.TerminalSessionInfo{
 			ID:        session.ID,
 			Kind:      session.Kind,
@@ -494,20 +490,12 @@ func (s *Service) GetTerminalSessions(c *gin.Context) {
 	})
 }
 
-func canAccessTerminalSession(c *gin.Context, session *terminalSession) bool {
-	principal, ok := middleware.CurrentPrincipal(c)
-	if !ok {
-		return false
-	}
-	return principal.Role == authn.RoleAdmin || session.Username == principal.Username
-}
-
 func (s *Service) CloseTerminalSession(c *gin.Context) {
 	var rsp proto.Response
 
 	id := c.Param("id")
 	session := terminalSessions.get(id)
-	if session == nil || !canAccessTerminalSession(c, session) {
+	if session == nil {
 		rsp.ErrRsp(c, -1, "terminal session not found")
 		return
 	}
@@ -548,7 +536,7 @@ func (s *Service) RenameTerminalSession(c *gin.Context) {
 
 	id := c.Param("id")
 	session := terminalSessions.get(id)
-	if session == nil || !canAccessTerminalSession(c, session) {
+	if session == nil {
 		rsp.ErrRsp(c, -1, "terminal session not found")
 		return
 	}

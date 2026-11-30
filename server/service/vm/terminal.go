@@ -54,7 +54,7 @@ var upgrader = websocket.Upgrader{
 func (s *Service) Terminal(c *gin.Context) {
 	sessionID := c.Query("session")
 	session := terminalSessions.get(sessionID)
-	if sessionID != "" && (session == nil || !canAccessTerminalSession(c, session)) {
+	if sessionID != "" && session == nil {
 		log.Debugf("terminal session %s not found", sessionID)
 		c.JSON(http.StatusNotFound, "terminal session not found")
 		return
@@ -72,8 +72,8 @@ func (s *Service) Terminal(c *gin.Context) {
 	defer stopSessionWatcher()
 
 	session = terminalSessions.get(sessionID)
-	if sessionID != "" && (session == nil || !canAccessTerminalSession(c, session)) {
-		// The session ended or changed ownership between the check and upgrade.
+	if sessionID != "" && session == nil {
+		// The session ended between the check and upgrade.
 		return
 	}
 	if session == nil {

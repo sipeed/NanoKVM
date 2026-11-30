@@ -39,10 +39,7 @@ var defaultConfig = &Config{
 }
 
 func checkDefaultValue() {
-	if instance.Terminal.Unlimited {
-		instance.Terminal.MaxSessions = 0
-		instance.Terminal.Unlimited = false
-	} else if !viper.IsSet("terminal.maxSessions") || instance.Terminal.MaxSessions < MinTerminalSessions {
+	if !viper.IsSet("terminal.maxSessions") || instance.Terminal.MaxSessions < MinTerminalSessions {
 		instance.Terminal.MaxSessions = DefaultMaxTerminalSessions
 	}
 	storeMaxTerminalSessions(instance.Terminal.MaxSessions)

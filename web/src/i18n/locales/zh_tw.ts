@@ -392,7 +392,9 @@ const zh_tw = {
       sessionEnded: '終端機工作階段已結束',
       sessionEndedHint: '工作階段已在裝置端結束，如需繼續使用請開啟新終端機。',
       remoteClosed: '遠端已主動中斷連線',
-      remoteClosedHint: '連線已被遠端中斷，如需繼續使用請重新連線或開啟新終端機。'
+      remoteClosedHint: '連線已被遠端中斷，如需繼續使用請重新連線或開啟新終端機。',
+      sessionLimit: '終端機工作階段數量已達上限',
+      sessionLimitHint: '請先關閉一個現有終端機工作階段，再開啟新的終端機。'
     },
     wol: {
       title: 'Wake-on-LAN',
@@ -471,7 +473,13 @@ const zh_tw = {
         renameTitle: '重新命名終端機',
         renamePlaceholder: '留空使用預設名稱',
         renameOk: '儲存',
-        renameCancel: '取消'
+        renameCancel: '取消',
+        sessionLimitHint: '設定最大工作階段數量，0 表示不限制工作階段數量。',
+        sessionLimit: '終端機工作階段數量限制',
+        maxSessions: '最大工作階段數量',
+        sessionsUnit: '個',
+        saveSessionLimit: '儲存',
+        sessionLimitSaved: '已儲存終端機工作階段數量設定'
       },
       about: {
         title: '關於 NanoKVM',

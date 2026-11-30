@@ -21,7 +21,7 @@ func TestTerminalSendsSessionIDOnWebSocketConnect(t *testing.T) {
 
 	session := &terminalSession{
 		ID:        "test-session-id",
-		Username:  "terminal-test",
+		Username:  "another-user",
 		Name:      "Before rename",
 		CreatedAt: time.Now(),
 	}
@@ -34,6 +34,10 @@ func TestTerminalSendsSessionIDOnWebSocketConnect(t *testing.T) {
 	router.GET("/api/vm/terminal", func(c *gin.Context) {
 		c.Set("principal", middleware.Principal{Username: "terminal-test", Role: authn.RoleUser})
 		NewService().Terminal(c)
+	})
+	router.GET("/api/vm/terminal/sessions", func(c *gin.Context) {
+		c.Set("principal", middleware.Principal{Username: "terminal-test", Role: authn.RoleUser})
+		NewService().GetTerminalSessions(c)
 	})
 	router.POST("/api/vm/terminal/sessions/:id/rename", func(c *gin.Context) {
 		c.Set("principal", middleware.Principal{Username: "terminal-test", Role: authn.RoleUser})
@@ -72,6 +76,33 @@ func TestTerminalSendsSessionIDOnWebSocketConnect(t *testing.T) {
 			t.Fatalf("session %q was not registered", message["sessionId"])
 		}
 		break
+	}
+
+	listResponse, err := server.Client().Get(server.URL + "/api/vm/terminal/sessions")
+	if err != nil {
+		t.Fatalf("list terminal sessions: %v", err)
+	}
+	defer listResponse.Body.Close()
+	var sessionList struct {
+		Data struct {
+			Sessions []struct {
+				ID       string `json:"id"`
+				Username string `json:"username"`
+			} `json:"sessions"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(listResponse.Body).Decode(&sessionList); err != nil {
+		t.Fatalf("decode terminal sessions: %v", err)
+	}
+	listed := false
+	for _, item := range sessionList.Data.Sessions {
+		if item.ID == session.ID && item.Username == "another-user" {
+			listed = true
+			break
+		}
+	}
+	if !listed {
+		t.Fatal("terminal user could not see a session created by another account")
 	}
 
 	request := httptest.NewRequest("POST", "/api/vm/terminal/sessions/"+session.ID+"/rename", strings.NewReader(`{"name":"After rename"}`))
@@ -164,25 +195,6 @@ func TestRemoteClientIPUsesSocketPeer(t *testing.T) {
 		if got := remoteClientIP(test.remoteAddr); got != test.want {
 			t.Errorf("remoteClientIP(%q) = %q, want %q", test.remoteAddr, got, test.want)
 		}
-	}
-}
-
-func TestTerminalSessionAccessIsScopedToOwner(t *testing.T) {
-	session := &terminalSession{Username: "alice"}
-	makeContext := func(principal middleware.Principal) *gin.Context {
-		context, _ := gin.CreateTestContext(httptest.NewRecorder())
-		context.Set("principal", principal)
-		return context
-	}
-
-	if !canAccessTerminalSession(makeContext(middleware.Principal{Username: "alice", Role: authn.RoleUser}), session) {
-		t.Fatal("owner should be able to access their terminal session")
-	}
-	if canAccessTerminalSession(makeContext(middleware.Principal{Username: "bob", Role: authn.RoleUser}), session) {
-		t.Fatal("another user must not access this terminal session")
-	}
-	if !canAccessTerminalSession(makeContext(middleware.Principal{Username: "admin", Role: authn.RoleAdmin}), session) {
-		t.Fatal("administrator should be able to manage all terminal sessions")
 	}
 }
 

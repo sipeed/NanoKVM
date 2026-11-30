@@ -9,7 +9,6 @@ import '@xterm/xterm/css/xterm.css';
 
 import { notifyAuthExpired, notifyAuthRefresh } from '@/lib/auth-events.ts';
 import { getBaseUrl } from '@/lib/service.ts';
-import { subscribeTerminalSessionRenamed } from '@/lib/terminal-session-events.ts';
 import { Head } from '@/components/head.tsx';
 
 import { validatePicocomParameters } from './validater.ts';
@@ -123,14 +122,6 @@ export const Terminal = () => {
   const [sessionID, setSessionID] = useState(() => getTerminalQuery().get('session'));
   const sessionIDRef = useRef(sessionID);
   const [sessionName, setSessionName] = useState('');
-
-  useEffect(
-    () =>
-      subscribeTerminalSessionRenamed(({ id, name }) => {
-        if (id === sessionIDRef.current) setSessionName(name);
-      }),
-    []
-  );
 
   const clearTerminalSession = useCallback(() => {
     sessionIDRef.current = null;
@@ -363,10 +354,6 @@ export const Terminal = () => {
       cleanupConnection();
     };
 
-    const handleOffline = () => {
-      if (hasOpened) showDisconnectedNotification();
-    };
-
     const handleMessage = (event: MessageEvent) => {
       if (event.data === heartbeatPong) {
         event.stopImmediatePropagation();
@@ -460,7 +447,6 @@ export const Terminal = () => {
 
     window.addEventListener('resize', resizeScreen, false);
     window.addEventListener('beforeunload', handleBeforeUnload);
-    window.addEventListener('offline', handleOffline);
 
     return () => {
       isDisposed = true;
@@ -477,7 +463,6 @@ export const Terminal = () => {
 
       window.removeEventListener('resize', resizeScreen, false);
       window.removeEventListener('beforeunload', handleBeforeUnload);
-      window.removeEventListener('offline', handleOffline);
     };
   }, [clearTerminalSession, connectionAttempt, language, notify, stopDisconnectedTimer, t]);
 
@@ -519,7 +504,7 @@ export const Terminal = () => {
       <Head
         title={t('head.terminal')}
         pageTitle={sessionName}
-        pageTitleSuffix={t('head.terminal').toLocaleLowerCase()}
+        pageTitleSuffix={t('head.terminal')}
       />
 
       <div className="relative h-full w-full overflow-hidden">

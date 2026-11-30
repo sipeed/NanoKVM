@@ -396,7 +396,31 @@ const nl = {
       flowControlHard: 'Hardware',
       dataBits: 'Databits',
       stopBits: 'Stopbits',
-      confirm: 'Ok'
+      confirm: 'Ok',
+      sessionUnavailable: 'Deze terminalsessie is beëindigd of bestaat niet',
+      sessionLimit: 'De limiet voor terminalsessies is bereikt',
+      sessionLimitHint: 'Sluit een bestaande terminalsessie voordat u er nog een opent.',
+      newTerminal: 'Een nieuwe terminal openen',
+      selectSession: 'Een terminalsessie selecteren',
+      newSession: 'Nieuwe sessie',
+      noSessions: 'Geen eerdere sessies',
+      reuseHint: 'Een verbonden sessie hergebruiken neemt deze over van de pagina.',
+      takenOver: 'Deze terminalsessie is op een andere pagina geopend',
+      takenOverHint: 'Een sessie kan maar op één pagina tegelijk worden gebruikt.',
+      unresponsive: 'De terminal reageert niet',
+      lastResponse:
+        'De terminal reageerde voor het laatst om {{time}} ({{seconds}} seconden geleden)',
+      reconnect: 'Opnieuw verbinden',
+      refreshPage: 'Pagina vernieuwen',
+      closedRemotely: 'Deze terminalsessie is gesloten vanaf de instellingenpagina',
+      closedRemotelyHint:
+        'De sessie is op afstand gesloten. Open een nieuwe terminal om door te gaan.',
+      sessionEnded: 'Terminalsessie beëindigd',
+      sessionEndedHint:
+        'De sessie is op het apparaat beëindigd. Open een nieuwe terminal om door te gaan.',
+      remoteClosed: 'Verbinding verbroken door het externe apparaat',
+      remoteClosedHint:
+        'De verbinding is op afstand gesloten. Verbind opnieuw of open een nieuwe terminal om door te gaan.'
     },
     wol: {
       title: 'Wake-on-LAN',
@@ -428,6 +452,45 @@ const nl = {
       cancelBtn: 'Nee'
     },
     settings: {
+      terminal: {
+        sessionLimitHint: 'Stel het maximale aantal sessies in; 0 betekent onbeperkt.',
+        sessionLimit: 'Limiet voor terminalsessies',
+        maxSessions: 'Maximaal aantal sessies',
+        sessionsUnit: 'sessies',
+        saveSessionLimit: 'Opslaan',
+        sessionLimitSaved: 'Limiet voor terminalsessies opgeslagen',
+        title: 'Terminal',
+        description:
+          'Beheer webterminals die vanaf elke pagina of browser zijn geopend. Het sluiten van een sessie verbreekt onmiddellijk de verbinding met de terminalpagina.',
+        refresh: 'Vernieuwen',
+        empty: 'Er is momenteel geen terminalsessie geopend',
+        shell: 'NanoKVM-terminal',
+        serial: 'Seriële terminal',
+        serialParams: '{{port}} @ {{baud}}',
+        close: 'Sluiten',
+        closeTitle: 'Deze terminal sluiten?',
+        closeDesc: 'De terminalpagina wordt onmiddellijk losgekoppeld.',
+        closeOk: 'Sluiten',
+        closeCancel: 'Annuleren',
+        failed: 'Bewerking mislukt',
+        startedAt: 'Sessie gestart {{time}} ({{duration}} geleden)',
+        elapsedSeconds: '{{seconds}} s',
+        elapsedMinutes: '{{minutes}} min',
+        elapsedHours: '{{hours}} u {{minutes}} min',
+        reconnect: 'Opnieuw verbinden',
+        attached: 'Verbonden',
+        detached: 'Losgekoppeld',
+        reconnectTitle: 'Deze terminal overnemen?',
+        reconnectDesc:
+          'Deze sessie is verbonden op een andere pagina. Opnieuw verbinden verbreekt die pagina.',
+        reconnectOk: 'Opnieuw verbinden',
+        reconnectCancel: 'Annuleren',
+        rename: 'Hernoemen',
+        renameTitle: 'Terminal hernoemen',
+        renamePlaceholder: 'Leeg laten om de standaardnaam te gebruiken',
+        renameOk: 'Opslaan',
+        renameCancel: 'Annuleren'
+      },
       title: 'Instellingen',
       mcp: {
         title: 'MCP-service',
