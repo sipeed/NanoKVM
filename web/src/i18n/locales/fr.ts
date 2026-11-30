@@ -397,7 +397,31 @@ const fr = {
       flowControlHard: 'Matériel',
       dataBits: 'Bits de données',
       stopBits: "Bits d'arrêt",
-      confirm: 'Ok'
+      confirm: 'Ok',
+      sessionUnavailable: "Cette session de terminal est terminée ou n'existe pas",
+      sessionLimit: 'La limite de sessions du terminal est atteinte',
+      sessionLimitHint: "Fermez une session de terminal existante avant d'en ouvrir une autre.",
+      newTerminal: 'Ouvrir un nouveau terminal',
+      selectSession: 'Sélectionner une session de terminal',
+      newSession: 'Nouvelle session',
+      noSessions: 'Aucune session précédente',
+      reuseHint: 'Réutiliser une session connectée la reprend à sa page.',
+      takenOver: 'Cette session de terminal a été ouverte dans une autre page',
+      takenOverHint: 'Une session ne peut être utilisée que par une page à la fois.',
+      unresponsive: 'Le terminal ne répond pas',
+      lastResponse:
+        'Le terminal a répondu pour la dernière fois à {{time}} (il y a {{seconds}} secondes)',
+      reconnect: 'Reconnecter',
+      refreshPage: 'Actualiser la page',
+      closedRemotely: 'Cette session de terminal a été fermée depuis la page des paramètres',
+      closedRemotelyHint:
+        'La session a été fermée à distance. Ouvrez un nouveau terminal pour continuer.',
+      sessionEnded: 'La session de terminal est terminée',
+      sessionEndedHint:
+        "La session a été terminée sur l'appareil. Ouvrez un nouveau terminal pour continuer.",
+      remoteClosed: "Déconnecté par l'appareil distant",
+      remoteClosedHint:
+        'La connexion a été fermée à distance. Reconnectez-vous ou ouvrez un nouveau terminal pour continuer.'
     },
     wol: {
       title: 'Wake-on-LAN',
@@ -429,6 +453,45 @@ const fr = {
       cancelBtn: 'Non'
     },
     settings: {
+      terminal: {
+        sessionLimitHint: 'Définissez le nombre maximal de sessions ; 0 signifie illimité.',
+        sessionLimit: 'Limite des sessions du terminal',
+        maxSessions: 'Nombre maximal de sessions',
+        sessionsUnit: 'sessions',
+        saveSessionLimit: 'Enregistrer',
+        sessionLimitSaved: 'Limite des sessions du terminal enregistrée',
+        title: 'Terminal',
+        description:
+          "Gérez les terminaux web ouverts depuis n'importe quelle page ou navigateur. La fermeture d'une session déconnecte immédiatement sa page de terminal.",
+        refresh: 'Actualiser',
+        empty: "Aucune session de terminal n'est actuellement ouverte",
+        shell: 'Terminal NanoKVM',
+        serial: 'Terminal série',
+        serialParams: '{{port}} @ {{baud}}',
+        close: 'Fermer',
+        closeTitle: 'Fermer ce terminal ?',
+        closeDesc: 'La page du terminal sera déconnectée immédiatement.',
+        closeOk: 'Fermer',
+        closeCancel: 'Annuler',
+        failed: "L'opération a échoué",
+        startedAt: 'Session démarrée {{time}} (il y a {{duration}})',
+        elapsedSeconds: '{{seconds}} s',
+        elapsedMinutes: '{{minutes}} min',
+        elapsedHours: '{{hours}} h {{minutes}} min',
+        reconnect: 'Reconnecter',
+        attached: 'Connectée',
+        detached: 'Déconnectée',
+        reconnectTitle: 'Prendre le contrôle de ce terminal ?',
+        reconnectDesc:
+          'Cette session est connectée dans une autre page. La reconnexion déconnectera cette page.',
+        reconnectOk: 'Reconnecter',
+        reconnectCancel: 'Annuler',
+        rename: 'Renommer',
+        renameTitle: 'Renommer le terminal',
+        renamePlaceholder: 'Laissez vide pour utiliser le nom par défaut',
+        renameOk: 'Enregistrer',
+        renameCancel: 'Annuler'
+      },
       title: 'Paramètres',
       mcp: {
         title: 'Service MCP',
