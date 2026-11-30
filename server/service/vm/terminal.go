@@ -16,12 +16,13 @@ import (
 )
 
 const (
-	messageWait               = 10 * time.Second
-	maxMessageSize            = 1024
-	terminalHeartbeatType     = "ping"
-	terminalHeartbeatResponse = `{"type":"pong"}`
-	terminalSessionIDType     = "session"
-	terminalSessionLimitCode  = 4412
+	messageWait                = 10 * time.Second
+	maxMessageSize             = 1024
+	terminalHeartbeatType      = "ping"
+	terminalHeartbeatResponse  = `{"type":"pong"}`
+	terminalSessionIDType      = "session"
+	terminalSessionRenamedType = "session_renamed"
+	terminalSessionLimitCode   = 4412
 )
 
 type WinSize struct {
@@ -37,6 +38,7 @@ type terminalMessage struct {
 type terminalSessionControlMessage struct {
 	Type      string `json:"type"`
 	SessionID string `json:"sessionId"`
+	Name      string `json:"name,omitempty"`
 }
 
 var upgrader = websocket.Upgrader{
@@ -106,6 +108,7 @@ func (s *Service) Terminal(c *gin.Context) {
 	sessionMessage, err := json.Marshal(terminalSessionControlMessage{
 		Type:      terminalSessionIDType,
 		SessionID: session.ID,
+		Name:      session.getName(),
 	})
 	if err != nil {
 		log.Errorf("failed to encode terminal session %s id: %s", session.ID, err)

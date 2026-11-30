@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 
 import * as api from '@/api/vm.ts';
 import type { TerminalSession } from '@/api/vm.ts';
+import { publishTerminalSessionRenamed } from '@/lib/terminal-session-events.ts';
 
 const refreshInterval = 3000;
 
@@ -339,6 +340,7 @@ export const TerminalSessions = () => {
       setSessions((items) =>
         items.map((item) => (item.id === target.id ? { ...item, name } : item))
       );
+      publishTerminalSessionRenamed({ id: target.id, name });
       setRenamingSession(null);
     } catch {
       message.error(t('settings.terminal.failed'));

@@ -215,6 +215,16 @@ func (s *terminalSession) writeControl(ws *websocket.Conn, data []byte) error {
 	return ws.WriteMessage(websocket.TextMessage, data)
 }
 
+func (s *terminalSession) writeControlToAttached(data []byte) error {
+	s.mutex.Lock()
+	ws := s.ws
+	s.mutex.Unlock()
+	if ws == nil {
+		return nil
+	}
+	return s.writeControl(ws, data)
+}
+
 // pty to page
 func (s *terminalSession) readOutput() {
 	data := make([]byte, maxMessageSize)
@@ -543,7 +553,18 @@ func (s *Service) RenameTerminalSession(c *gin.Context) {
 		return
 	}
 
-	session.setName(sanitizeTerminalSessionName(req.Name))
+	name := sanitizeTerminalSessionName(req.Name)
+	session.setName(name)
+	message, err := json.Marshal(terminalSessionControlMessage{
+		Type:      terminalSessionRenamedType,
+		SessionID: session.ID,
+		Name:      name,
+	})
+	if err == nil {
+		if err := session.writeControlToAttached(message); err != nil {
+			log.Debugf("notify terminal session %s rename failed: %s", id, err)
+		}
+	}
 
 	rsp.OkRsp(c)
 	log.Debugf("terminal session %s renamed", id)

@@ -22,6 +22,7 @@ func TestTerminalSendsSessionIDOnWebSocketConnect(t *testing.T) {
 	session := &terminalSession{
 		ID:        "test-session-id",
 		Username:  "terminal-test",
+		Name:      "Before rename",
 		CreatedAt: time.Now(),
 	}
 	if !terminalSessions.add(session) {
@@ -33,6 +34,10 @@ func TestTerminalSendsSessionIDOnWebSocketConnect(t *testing.T) {
 	router.GET("/api/vm/terminal", func(c *gin.Context) {
 		c.Set("principal", middleware.Principal{Username: "terminal-test", Role: authn.RoleUser})
 		NewService().Terminal(c)
+	})
+	router.POST("/api/vm/terminal/sessions/:id/rename", func(c *gin.Context) {
+		c.Set("principal", middleware.Principal{Username: "terminal-test", Role: authn.RoleUser})
+		NewService().RenameTerminalSession(c)
 	})
 	server := httptest.NewServer(router)
 	defer server.Close()
@@ -60,13 +65,33 @@ func TestTerminalSendsSessionIDOnWebSocketConnect(t *testing.T) {
 		if err := json.Unmarshal(data, &message); err != nil {
 			continue
 		}
-		if len(message) != 2 || message["type"] != "session" || message["sessionId"] != session.ID {
+		if message["type"] != terminalSessionIDType || message["sessionId"] != session.ID || message["name"] != session.Name {
 			t.Fatalf("unexpected terminal session control frame: %s", data)
 		}
 		if terminalSessions.get(message["sessionId"]) != session {
 			t.Fatalf("session %q was not registered", message["sessionId"])
 		}
-		return
+		break
+	}
+
+	request := httptest.NewRequest("POST", "/api/vm/terminal/sessions/"+session.ID+"/rename", strings.NewReader(`{"name":"After rename"}`))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != 200 {
+		t.Fatalf("rename status = %d, want 200: %s", response.Code, response.Body.String())
+	}
+
+	messageType, data, err := connection.ReadMessage()
+	if err != nil {
+		t.Fatalf("read rename control frame: %v", err)
+	}
+	var renamed map[string]string
+	if messageType != websocket.TextMessage || json.Unmarshal(data, &renamed) != nil {
+		t.Fatalf("unexpected rename control frame: %q", data)
+	}
+	if renamed["type"] != terminalSessionRenamedType || renamed["sessionId"] != session.ID || renamed["name"] != "After rename" {
+		t.Fatalf("unexpected rename control frame: %s", data)
 	}
 }
 

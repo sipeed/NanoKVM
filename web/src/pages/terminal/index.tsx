@@ -9,6 +9,7 @@ import '@xterm/xterm/css/xterm.css';
 
 import { notifyAuthExpired, notifyAuthRefresh } from '@/lib/auth-events.ts';
 import { getBaseUrl } from '@/lib/service.ts';
+import { subscribeTerminalSessionRenamed } from '@/lib/terminal-session-events.ts';
 import { Head } from '@/components/head.tsx';
 
 import { validatePicocomParameters } from './validater.ts';
@@ -19,6 +20,7 @@ const heartbeatTimeout = 10000;
 const heartbeatPing = JSON.stringify({ type: 'ping' });
 const heartbeatPong = '{"type":"pong"}';
 const terminalSessionIDType = 'session';
+const terminalSessionRenamedType = 'session_renamed';
 
 function formatLastResponseTime(timestamp: number, language: string) {
   const date = new Date(timestamp);
@@ -120,6 +122,15 @@ export const Terminal = () => {
   const language = i18n.resolvedLanguage || i18n.language;
   const [sessionID, setSessionID] = useState(() => getTerminalQuery().get('session'));
   const sessionIDRef = useRef(sessionID);
+  const [sessionName, setSessionName] = useState('');
+
+  useEffect(
+    () =>
+      subscribeTerminalSessionRenamed(({ id, name }) => {
+        if (id === sessionIDRef.current) setSessionName(name);
+      }),
+    []
+  );
 
   const clearTerminalSession = useCallback(() => {
     sessionIDRef.current = null;
@@ -264,13 +275,21 @@ export const Terminal = () => {
       if (isDisposed || hasDisconnected || ws.readyState !== WebSocket.OPEN) return;
 
       const blob = new Blob([heartbeatPing], { type: 'application/json' });
-      ws.send(blob);
-      heartbeatResponseTimer = window.setTimeout(() => {
-        if (isDisposed || hasDisconnected) return;
-
+      try {
+        ws.send(blob);
+      } catch {
         showDisconnectedNotification();
-        ws.close();
-      }, heartbeatTimeout);
+        return;
+      }
+      heartbeatTimer = window.setTimeout(sendHeartbeat, heartbeatDelay);
+      if (heartbeatResponseTimer === undefined) {
+        heartbeatResponseTimer = window.setTimeout(() => {
+          if (isDisposed || hasDisconnected) return;
+
+          showDisconnectedNotification();
+          ws.close();
+        }, heartbeatTimeout);
+      }
     };
 
     const sendSize = () => {
@@ -344,14 +363,34 @@ export const Terminal = () => {
       cleanupConnection();
     };
 
+    const handleOffline = () => {
+      if (hasOpened) showDisconnectedNotification();
+    };
+
     const handleMessage = (event: MessageEvent) => {
       if (event.data === heartbeatPong) {
         event.stopImmediatePropagation();
+        if (isDisposed || hasDisconnected) return;
+        lastResponseAtRef.current = Date.now();
+        if (heartbeatResponseTimer !== undefined) {
+          window.clearTimeout(heartbeatResponseTimer);
+        }
+        heartbeatResponseTimer = window.setTimeout(() => {
+          if (isDisposed || hasDisconnected) return;
+
+          showDisconnectedNotification();
+          ws.close();
+        }, heartbeatTimeout);
+        return;
       }
 
       if (typeof event.data === 'string') {
         try {
-          const message = JSON.parse(event.data) as { type?: string; sessionId?: string };
+          const message = JSON.parse(event.data) as {
+            type?: string;
+            sessionId?: string;
+            name?: string;
+          };
           if (
             message.type === terminalSessionIDType &&
             typeof message.sessionId === 'string' &&
@@ -362,7 +401,17 @@ export const Terminal = () => {
             rememberTerminalSession(message.sessionId);
             sessionIDRef.current = message.sessionId;
             setSessionID(message.sessionId);
+            setSessionName(message.name || '');
             lastResponseAtRef.current = Date.now();
+            return;
+          }
+          if (
+            message.type === terminalSessionRenamedType &&
+            message.sessionId === sessionIDRef.current &&
+            typeof message.name === 'string'
+          ) {
+            event.stopImmediatePropagation();
+            if (!isDisposed) setSessionName(message.name);
             return;
           }
         } catch {
@@ -371,16 +420,6 @@ export const Terminal = () => {
       }
 
       if (isDisposed || hasDisconnected) return;
-
-      lastResponseAtRef.current = Date.now();
-      if (heartbeatResponseTimer !== undefined) {
-        window.clearTimeout(heartbeatResponseTimer);
-        heartbeatResponseTimer = undefined;
-      }
-      if (heartbeatTimer !== undefined) {
-        window.clearTimeout(heartbeatTimer);
-      }
-      heartbeatTimer = window.setTimeout(sendHeartbeat, heartbeatDelay);
     };
 
     ws.onopen = () => {
@@ -414,10 +453,14 @@ export const Terminal = () => {
 
       showDisconnectedNotification();
     };
+    ws.onerror = () => {
+      if (hasOpened) showDisconnectedNotification();
+    };
     ws.addEventListener('message', handleMessage);
 
     window.addEventListener('resize', resizeScreen, false);
     window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('offline', handleOffline);
 
     return () => {
       isDisposed = true;
@@ -434,6 +477,7 @@ export const Terminal = () => {
 
       window.removeEventListener('resize', resizeScreen, false);
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('offline', handleOffline);
     };
   }, [clearTerminalSession, connectionAttempt, language, notify, stopDisconnectedTimer, t]);
 
@@ -472,7 +516,11 @@ export const Terminal = () => {
   return (
     <>
       {contextHolder}
-      <Head title={t('head.terminal')} />
+      <Head
+        title={t('head.terminal')}
+        pageTitle={sessionName}
+        pageTitleSuffix={t('head.terminal').toLocaleLowerCase()}
+      />
 
       <div className="relative h-full w-full overflow-hidden">
         <div
