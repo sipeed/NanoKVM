@@ -1,10 +1,9 @@
 #include "oled_ctrl.h"
 
-using namespace maix;
-using namespace maix::sys;
-using namespace maix::peripheral;
-i2c::I2C oled_alpha(1, i2c::Mode::MASTER);
-i2c::I2C oled_beta(5, i2c::Mode::MASTER);
+#include <linux/i2c-dev.h>
+#include <sys/ioctl.h>
+
+static int oled_fd = -1;
 
 uint8_t OLED_state = 0;
 uint8_t kvm_hw_ver = 0;
@@ -13,65 +12,41 @@ uint8_t kvm_hw_ver = 0;
  * 		= OLED_DATA         */
 void oled_write_register(uint8_t mode, uint8_t data)
 {
-	if(OLED_state){
-		uint8_t buf[2];
-
-		buf[0] = mode;
-		buf[1] = data;
-		if(kvm_hw_ver == 0){
-			if(oled_alpha.writeto(OLED_ADDR, buf, 2) == (int)-err::Err::ERR_IO){
-				return;
-			}
-		} else if(kvm_hw_ver == 1){
-			if(oled_beta.writeto(OLED_ADDR, buf, 2) == (int)-err::Err::ERR_IO){
-				return;
-			}
-		} else if(kvm_hw_ver == 2){
-			if(oled_beta.writeto(OLED_PCIe_ADDR, buf, 2) == (int)-err::Err::ERR_IO){
-				return;
-			}
-		}
-		return;
+	if(OLED_state && oled_fd >= 0){
+		const uint8_t buf[] = {mode, data};
+		write(oled_fd, buf, sizeof(buf));
 	}
-	return;
 }
 
 int oled_exist(void)
 {
-    // gpio::GPIO oled_rst("GPIOP19", gpio::Mode::OUT, gpio::Pull::PULL_UP);
-    // oled_rst.high();
-	// system("devmem 0x030010D4 32 0x3");
-    // system("devmem 0x030010D0 32 0x2");
-    // system("devmem 0x030010DC 32 0x2");
+	if(oled_fd >= 0){
+		close(oled_fd);
+		oled_fd = -1;
+	}
 
-	if(access("/etc/kvm/hw", F_OK) == 0){
-		uint8_t RW_Data[2];
-		FILE *fp = fopen("/etc/kvm/hw", "r");
-		fread(RW_Data, sizeof(char), 2, fp);
+	kvm_hw_ver = 0;
+	FILE *fp = fopen("/etc/kvm/hw", "r");
+	if(fp != nullptr){
+		const int hw = fgetc(fp);
 		fclose(fp);
-		if(RW_Data[0] == 'b') kvm_hw_ver = 1;
-		else if(RW_Data[0] == 'p') kvm_hw_ver = 2;
+		if(hw == 'b') kvm_hw_ver = 1;
+		else if(hw == 'p') kvm_hw_ver = 2;
 	}
 
-	uint8_t buf[2];
+	// Open the board's OLED bus after hardware initialization.
+	const char *device = kvm_hw_ver == 0 ? "/dev/i2c-1" : "/dev/i2c-5";
+	const int address = kvm_hw_ver == 2 ? OLED_PCIe_ADDR : OLED_ADDR;
+	const int fd = open(device, O_RDWR | O_CLOEXEC);
+	if(fd < 0) return 0;
 
-	buf[0] = OLED_CMD;
-	buf[1] = 0xAE;
-	if(kvm_hw_ver == 0){
-		if(oled_alpha.writeto(OLED_ADDR, buf, 2) == (int)-err::Err::ERR_IO){
-			return 0;
-		}
-	} else if(kvm_hw_ver == 1){
-		printf("beta\r\n");
-		if(oled_beta.writeto(OLED_ADDR, buf, 2) == (int)-err::Err::ERR_IO){
-			return 0;
-		}
-	} else if(kvm_hw_ver == 2){
-		printf("PCIe\r\n");
-		if(oled_beta.writeto(OLED_PCIe_ADDR, buf, 2) == (int)-err::Err::ERR_IO){
-			return 0;
-		}
+	const uint8_t probe[] = {OLED_CMD, 0xAE};
+	if(ioctl(fd, I2C_SLAVE, address) < 0 ||
+	   write(fd, probe, sizeof(probe)) != sizeof(probe)){
+		close(fd);
+		return 0;
 	}
+	oled_fd = fd;
 	return 1;
 }
 
