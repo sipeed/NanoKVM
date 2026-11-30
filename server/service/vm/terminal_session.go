@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"sort"
@@ -17,6 +18,7 @@ import (
 	"github.com/gorilla/websocket"
 	log "github.com/sirupsen/logrus"
 
+	"NanoKVM-Server/config"
 	"NanoKVM-Server/middleware"
 	"NanoKVM-Server/proto"
 )
@@ -45,7 +47,10 @@ const (
 	terminalSessionEndedCode = 4411
 )
 
-var errTerminalSessionClosed = errors.New("terminal session is closed")
+var (
+	errTerminalSessionClosed = errors.New("terminal session is closed")
+	errTerminalSessionLimit  = errors.New("maximum terminal session count reached")
+)
 
 // terminalSession owns the pty of one shell. It outlives the websocket page that
 // created it: when the page disconnects the session stays detached until a new
@@ -186,25 +191,37 @@ func (s *terminalSession) writeOutput(data []byte) {
 	if err := ws.WriteMessage(websocket.BinaryMessage, data); err != nil {
 		log.Debugf("write terminal session %s output failed: %s", s.ID, err)
 		s.detach(ws)
+		_ = ws.Close()
 	}
 }
 
-// writeControl sends a text message to the attached page. The write mutex is
-// shared with the pty output so the websocket keeps a single writer.
-func (s *terminalSession) writeControl(data []byte) error {
+// writeControl sends a text message to the connection that requested it. The
+// write mutex is shared with pty output and prevents a takeover from redirecting
+// a control frame to the newly attached page.
+func (s *terminalSession) writeControl(ws *websocket.Conn, data []byte) error {
 	s.writeMutex.Lock()
 	defer s.writeMutex.Unlock()
 
 	s.mutex.Lock()
-	ws := s.ws
+	attached := !s.closed && s.ws == ws
 	s.mutex.Unlock()
 
-	if ws == nil {
+	if !attached {
 		return nil
 	}
 
 	_ = ws.SetWriteDeadline(time.Now().Add(messageWait))
 	return ws.WriteMessage(websocket.TextMessage, data)
+}
+
+func (s *terminalSession) writeControlToAttached(data []byte) error {
+	s.mutex.Lock()
+	ws := s.ws
+	s.mutex.Unlock()
+	if ws == nil {
+		return nil
+	}
+	return s.writeControl(ws, data)
 }
 
 // pty to page
@@ -241,7 +258,7 @@ func (s *terminalSession) readInput(ws *websocket.Conn) {
 				// The page pings the session and expects a pong back, so a
 				// dropped page can show how long the terminal has been silent.
 				if message.Type == terminalHeartbeatType {
-					if err := s.writeControl([]byte(terminalHeartbeatResponse)); err != nil {
+					if err := s.writeControl(ws, []byte(terminalHeartbeatResponse)); err != nil {
 						log.Debugf("write terminal session %s heartbeat failed: %s", s.ID, err)
 						return
 					}
@@ -353,7 +370,7 @@ func newTerminalSession(c *gin.Context) (*terminalSession, error) {
 	session := &terminalSession{
 		ID:        newTerminalSessionID(),
 		Kind:      terminalKindShell,
-		ClientIP:  c.ClientIP(),
+		ClientIP:  remoteClientIP(c.Request.RemoteAddr),
 		UserAgent: truncate(c.Request.UserAgent(), maxTerminalSessionUserAgent),
 		CreatedAt: time.Now(),
 		cmd:       cmd,
@@ -370,10 +387,21 @@ func newTerminalSession(c *gin.Context) (*terminalSession, error) {
 		session.Baud = truncate(c.Query("baud"), 16)
 	}
 
-	terminalSessions.add(session)
+	if !terminalSessions.add(session) {
+		session.closeWithCode(0, "")
+		return nil, errTerminalSessionLimit
+	}
 	go session.readOutput()
 
 	return session, nil
+}
+
+func remoteClientIP(remoteAddr string) string {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err == nil {
+		return host
+	}
+	return remoteAddr
 }
 
 func truncate(value string, limit int) string {
@@ -384,11 +412,27 @@ func truncate(value string, limit int) string {
 	return value[:limit]
 }
 
-func (r *terminalSessionRegistry) add(session *terminalSession) {
+func (r *terminalSessionRegistry) add(session *terminalSession) bool {
+	return r.addWithLimit(session, config.GetMaxTerminalSessions())
+}
+
+func (r *terminalSessionRegistry) addWithLimit(session *terminalSession, maxSessions int) bool {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
+	if maxSessions > 0 && len(r.sessions) >= maxSessions {
+		return false
+	}
 
 	r.sessions[session.ID] = session
+	return true
+}
+
+func (r *terminalSessionRegistry) hasCapacity() bool {
+	r.mutex.RLock()
+	defer r.mutex.RUnlock()
+
+	maxSessions := config.GetMaxTerminalSessions()
+	return maxSessions == 0 || len(r.sessions) < maxSessions
 }
 
 func (r *terminalSessionRegistry) remove(id string) {
@@ -497,7 +541,18 @@ func (s *Service) RenameTerminalSession(c *gin.Context) {
 		return
 	}
 
-	session.setName(sanitizeTerminalSessionName(req.Name))
+	name := sanitizeTerminalSessionName(req.Name)
+	session.setName(name)
+	message, err := json.Marshal(terminalSessionControlMessage{
+		Type:      terminalSessionRenamedType,
+		SessionID: session.ID,
+		Name:      name,
+	})
+	if err == nil {
+		if err := session.writeControlToAttached(message); err != nil {
+			log.Debugf("notify terminal session %s rename failed: %s", id, err)
+		}
+	}
 
 	rsp.OkRsp(c)
 	log.Debugf("terminal session %s renamed", id)

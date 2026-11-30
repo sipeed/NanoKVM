@@ -391,6 +391,8 @@ const en = {
       stopBits: 'Stop bits',
       confirm: 'Ok',
       sessionUnavailable: 'This terminal session has ended or does not exist',
+      sessionLimit: 'Terminal session limit reached',
+      sessionLimitHint: 'Close an existing terminal session before opening another.',
       newTerminal: 'Open a new terminal',
       selectSession: 'Select a terminal session',
       newSession: 'New session',
@@ -490,7 +492,13 @@ const en = {
         renameTitle: 'Rename terminal',
         renamePlaceholder: 'Leave empty to use the default name',
         renameOk: 'Save',
-        renameCancel: 'Cancel'
+        renameCancel: 'Cancel',
+        sessionLimit: 'Terminal session limit',
+        sessionLimitHint: 'Set the maximum number of sessions; enter 0 for unlimited sessions.',
+        maxSessions: 'Maximum sessions',
+        sessionsUnit: 'sessions',
+        saveSessionLimit: 'Save',
+        sessionLimitSaved: 'Terminal session limit saved'
       },
       about: {
         title: 'About NanoKVM',

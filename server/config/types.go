@@ -11,8 +11,13 @@ type Config struct {
 	Stun           string   `yaml:"stun"`
 	Turn           Turn     `yaml:"turn"`
 	Security       Security `yaml:"security"`
+	Terminal       Terminal `yaml:"terminal"`
 
 	Hardware Hardware `yaml:"-"`
+}
+
+type Terminal struct {
+	MaxSessions int `yaml:"maxSessions"`
 }
 
 type Logger struct {

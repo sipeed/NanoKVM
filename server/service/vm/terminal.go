@@ -1,6 +1,8 @@
 package vm
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -8,14 +10,19 @@ import (
 	"github.com/gorilla/websocket"
 	log "github.com/sirupsen/logrus"
 
+	"NanoKVM-Server/config"
 	"NanoKVM-Server/middleware"
+	"NanoKVM-Server/proto"
 )
 
 const (
-	messageWait               = 10 * time.Second
-	maxMessageSize            = 1024
-	terminalHeartbeatType     = "ping"
-	terminalHeartbeatResponse = `{"type":"pong"}`
+	messageWait                = 10 * time.Second
+	maxMessageSize             = 1024
+	terminalHeartbeatType      = "ping"
+	terminalHeartbeatResponse  = `{"type":"pong"}`
+	terminalSessionIDType      = "session"
+	terminalSessionRenamedType = "session_renamed"
+	terminalSessionLimitCode   = 4412
 )
 
 type WinSize struct {
@@ -26,6 +33,12 @@ type WinSize struct {
 type terminalMessage struct {
 	Type string `json:"type"`
 	WinSize
+}
+
+type terminalSessionControlMessage struct {
+	Type      string `json:"type"`
+	SessionID string `json:"sessionId"`
+	Name      string `json:"name,omitempty"`
 }
 
 var upgrader = websocket.Upgrader{
@@ -40,7 +53,8 @@ var upgrader = websocket.Upgrader{
 // same shell from another tab or browser.
 func (s *Service) Terminal(c *gin.Context) {
 	sessionID := c.Query("session")
-	if sessionID != "" && terminalSessions.get(sessionID) == nil {
+	session := terminalSessions.get(sessionID)
+	if sessionID != "" && session == nil {
 		log.Debugf("terminal session %s not found", sessionID)
 		c.JSON(http.StatusNotFound, "terminal session not found")
 		return
@@ -57,15 +71,30 @@ func (s *Service) Terminal(c *gin.Context) {
 	stopSessionWatcher := middleware.WatchWebSocket(c.Request.Context(), ws)
 	defer stopSessionWatcher()
 
-	session := terminalSessions.get(sessionID)
+	session = terminalSessions.get(sessionID)
 	if sessionID != "" && session == nil {
-		// The session ended between the existence check and the upgrade.
+		// The session ended between the check and upgrade.
 		return
 	}
 	if session == nil {
+		if !terminalSessions.hasCapacity() {
+			_ = ws.WriteControl(
+				websocket.CloseMessage,
+				websocket.FormatCloseMessage(terminalSessionLimitCode, "terminal session limit reached"),
+				time.Now().Add(messageWait),
+			)
+			return
+		}
 		session, err = newTerminalSession(c)
 		if err != nil {
 			log.Errorf("failed to start pty: %s", err)
+			if errors.Is(err, errTerminalSessionLimit) {
+				_ = ws.WriteControl(
+					websocket.CloseMessage,
+					websocket.FormatCloseMessage(terminalSessionLimitCode, "terminal session limit reached"),
+					time.Now().Add(messageWait),
+				)
+			}
 			return
 		}
 	}
@@ -75,6 +104,20 @@ func (s *Service) Terminal(c *gin.Context) {
 		return
 	}
 	defer session.detach(ws)
+
+	sessionMessage, err := json.Marshal(terminalSessionControlMessage{
+		Type:      terminalSessionIDType,
+		SessionID: session.ID,
+		Name:      session.getName(),
+	})
+	if err != nil {
+		log.Errorf("failed to encode terminal session %s id: %s", session.ID, err)
+		return
+	}
+	if err := session.writeControl(ws, sessionMessage); err != nil {
+		log.Debugf("failed to send terminal session %s id: %s", session.ID, err)
+		return
+	}
 
 	session.readInput(ws)
 
@@ -86,4 +129,29 @@ func (s *Service) Terminal(c *gin.Context) {
 		session.close()
 	default:
 	}
+}
+
+func (s *Service) GetTerminalSessionConfig(c *gin.Context) {
+	var rsp proto.Response
+	rsp.OkRspWithData(c, gin.H{
+		"maxSessions": config.GetMaxTerminalSessions(),
+	})
+}
+
+func (s *Service) SetTerminalSessionConfig(c *gin.Context) {
+	var req struct {
+		MaxSessions int `json:"maxSessions"`
+	}
+	var rsp proto.Response
+	if err := proto.ParseFormRequest(c, &req); err != nil {
+		rsp.ErrRsp(c, -1, "invalid arguments")
+		return
+	}
+	if err := config.SetTerminalSessionsConfig(req.MaxSessions); err != nil {
+		rsp.ErrRsp(c, -1, err.Error())
+		return
+	}
+	rsp.OkRspWithData(c, gin.H{
+		"maxSessions": config.GetMaxTerminalSessions(),
+	})
 }

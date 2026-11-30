@@ -376,6 +376,8 @@ const zh = {
       stopBits: '停止位',
       confirm: '确定',
       sessionUnavailable: '该终端会话已结束或不存在',
+      sessionLimit: '终端会话数量已达上限',
+      sessionLimitHint: '请先关闭一个现有终端会话，再打开新终端。',
       newTerminal: '打开新终端',
       selectSession: '选择终端会话',
       newSession: '新建一个会话',
@@ -470,7 +472,13 @@ const zh = {
         renameTitle: '重命名终端',
         renamePlaceholder: '留空使用默认名称',
         renameOk: '保存',
-        renameCancel: '取消'
+        renameCancel: '取消',
+        sessionLimit: '终端会话数量限制',
+        sessionLimitHint: '设置最大会话数量，0表示不限制会话数量。',
+        maxSessions: '最大会话数量',
+        sessionsUnit: '个',
+        saveSessionLimit: '保存',
+        sessionLimitSaved: '终端会话数量设置已保存'
       },
       about: {
         title: '关于 NanoKVM',
