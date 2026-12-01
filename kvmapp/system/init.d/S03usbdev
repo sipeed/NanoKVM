@@ -44,7 +44,9 @@ start_usb_dev(){
     echo 0x01 > bDeviceProtocol
 
     mkdir strings/0x409
-    echo '0123456789ABCDEF' > strings/0x409/serialnumber
+    usb_serial=$(cat /sys/class/cvi-base/base_uid 2>/dev/null | sed 's/^UID: *//' | tr -d ' \t\r\n')
+    [ -n "$usb_serial" ] || usb_serial='0123456789ABCDEF'
+    echo "$usb_serial" > strings/0x409/serialnumber
     echo 'sipeed' > strings/0x409/manufacturer
     echo 'NanoKVM' > strings/0x409/product
 
