@@ -159,6 +159,7 @@ const ja = {
       dropdownGerman: 'ドイツ語',
       dropdownFrench: 'フランス語',
       dropdownRussian: 'ロシア語',
+      dropdownJapanese: '日本語',
       shortcut: {
         title: 'ショートカット',
         custom: 'カスタム',
