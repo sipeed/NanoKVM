@@ -103,6 +103,10 @@ start_usb_dev(){
     then
         # keyboard
         mkdir functions/hid.GS0
+        if [ -e functions/hid.GS0/no_out_endpoint ]
+        then
+            echo 1 > functions/hid.GS0/no_out_endpoint
+        fi
         if [ -e /boot/BIOS ]
         then
             echo 1 > functions/hid.GS0/subclass
@@ -118,6 +122,10 @@ start_usb_dev(){
 
         # mouse
         mkdir functions/hid.GS1
+        if [ -e functions/hid.GS1/no_out_endpoint ]
+        then
+            echo 1 > functions/hid.GS1/no_out_endpoint
+        fi
         if [ -e /boot/BIOS ]
         then
             echo 1 > functions/hid.GS1/subclass
@@ -133,6 +141,10 @@ start_usb_dev(){
 
         # touchpad
         mkdir functions/hid.GS2
+        if [ -e functions/hid.GS2/no_out_endpoint ]
+        then
+            echo 1 > functions/hid.GS2/no_out_endpoint
+        fi
         if [ -e /boot/BIOS ]
         then
             echo 1 > functions/hid.GS2/subclass
