@@ -29,7 +29,11 @@ func newRemoteWithHID(writer HIDWriter) *Remote {
 }
 
 func (r *Remote) TypeText(ctx context.Context, text string, delay time.Duration) ([]rune, error) {
-	reports, skipped := buildTypeReports(text)
+	reports, skipped := buildTypeReports(text, "")
+	return skipped, r.writeTypeReports(ctx, reports, delay)
+}
+
+func (r *Remote) writeTypeReports(ctx context.Context, reports [][]byte, delay time.Duration) error {
 	r.hidMu.Lock()
 	defer r.hidMu.Unlock()
 
@@ -39,20 +43,20 @@ func (r *Remote) TypeText(ctx context.Context, text string, delay time.Duration)
 			if keyDown {
 				_ = r.hid.WriteKeyboardReport(keyUpReport)
 			}
-			return skipped, err
+			return err
 		}
 		if err := r.hid.WriteKeyboardReport(report); err != nil {
 			_ = r.hid.WriteKeyboardReport(keyUpReport)
-			return skipped, err
+			return err
 		}
 		keyDown = index%2 == 0
 		if !keyDown && index+1 < len(reports) {
 			if err := sleepContext(ctx, delay); err != nil {
-				return skipped, err
+				return err
 			}
 		}
 	}
-	return skipped, nil
+	return nil
 }
 
 func (r *Remote) PressKeys(ctx context.Context, keys []string, hold time.Duration) error {

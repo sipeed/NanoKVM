@@ -58,6 +58,7 @@ func LangueSwitch(base map[rune]Char, lang string) map[rune]Char {
 		// swap special characters
 		m['^'] = Char{0, 53}     // must be double
 		m['/'] = Char{2, 36}     // Shift + 7
+		m['='] = Char{2, 39}     // Shift + 0
 		m['('] = Char{2, 37}     // Shift + 8
 		m['&'] = Char{2, 35}     // Shift + 6
 		m[')'] = Char{2, 38}     // Shift + 9
