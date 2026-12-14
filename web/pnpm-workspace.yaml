@@ -4,3 +4,11 @@ allowBuilds:
   esbuild: true
   msw: true
   utf-8-validate: true
+
+overrides:
+  '@babel/core@7': 7.29.6
+  brace-expansion@1: 1.1.21
+  cross-spawn@7: 7.1.0
+  esbuild@0.27: 0.28.1
+  js-yaml@4: 4.3.2
+  postcss-selector-parser@6: 6.1.5
