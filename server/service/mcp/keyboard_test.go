@@ -19,7 +19,7 @@ func TestBuildKeyComboReport(t *testing.T) {
 }
 
 func TestBuildTypeReportsReturnsSkippedRunes(t *testing.T) {
-	reports, skipped := buildTypeReports("A界")
+	reports, skipped := buildTypeReports("A界", "")
 	if len(reports) != 2 || string(skipped) != "界" {
 		t.Fatalf("reports=%d skipped=%q", len(reports), string(skipped))
 	}

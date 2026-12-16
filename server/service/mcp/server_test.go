@@ -3,11 +3,13 @@ package mcpservice
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -69,6 +71,51 @@ func TestTypeTextSchemaMatchesDurationBudget(t *testing.T) {
 	maxLengthText := strings.Repeat("a", maxTypeTextRunes)
 	if _, _, err := handler(context.Background(), nil, TypeTextParams{Text: maxLengthText, DelayMS: &delayMS}); err == nil || !strings.Contains(err.Error(), "typing duration exceeds") {
 		t.Fatalf("duration error = %v, want duration budget", err)
+	}
+}
+
+func TestTypeTextDurationUsesSelectedLanguage(t *testing.T) {
+	control := controlmode.NewManager(filepath.Join(t.TempDir(), "mode"), controlmode.ModeOff)
+	hid := &recordingHID{}
+	handler := typeTextHandler(&toolExecutor{control: control}, newRemoteWithHID(hid))
+
+	for _, tt := range []struct {
+		language string
+		char     string
+	}{
+		{"de", "ä"},
+		{"fr", "é"},
+	} {
+		t.Run(tt.language, func(t *testing.T) {
+			var input TypeTextParams
+			arguments := fmt.Sprintf(`{"text":%q,"language":%q,"delayMs":1000}`, strings.Repeat(tt.char, 31), tt.language)
+			if err := json.Unmarshal([]byte(arguments), &input); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := handler(context.Background(), nil, input); err == nil || !strings.Contains(err.Error(), "typing duration exceeds") {
+				t.Fatalf("error = %v, want duration rejection before acquiring control", err)
+			}
+			if hid.writes != 0 {
+				t.Fatalf("duration rejection wrote %d HID reports", hid.writes)
+			}
+		})
+	}
+}
+
+func TestTypeTextRejectsUnknownLanguageBeforeAcquiringControl(t *testing.T) {
+	control := controlmode.NewManager(filepath.Join(t.TempDir(), "mode"), controlmode.ModeOff)
+	hid := &recordingHID{}
+	handler := typeTextHandler(&toolExecutor{control: control}, newRemoteWithHID(hid))
+
+	var input TypeTextParams
+	if err := json.Unmarshal([]byte(`{"text":"a","language":"DE"}`), &input); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := handler(context.Background(), nil, input); err == nil || !strings.Contains(err.Error(), "language") {
+		t.Fatalf("error = %v, want language rejection before acquiring control", err)
+	}
+	if hid.writes != 0 {
+		t.Fatalf("language rejection wrote %d HID reports", hid.writes)
 	}
 }
 
@@ -139,6 +186,41 @@ func TestMCPInitializeAndToolsList(t *testing.T) {
 		}
 	}
 
+	t.Run("type text schema", func(t *testing.T) {
+		var response struct {
+			Result struct {
+				Tools []struct {
+					Name        string
+					InputSchema struct {
+						Properties map[string]struct {
+							Type string
+							Enum []string
+						}
+						Required []string
+					}
+				}
+			}
+		}
+		if err := json.Unmarshal(tools.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		for _, tool := range response.Result.Tools {
+			if tool.Name != "cube_type_text" {
+				continue
+			}
+			language := tool.InputSchema.Properties["language"]
+			slices.Sort(language.Enum)
+			if language.Type != "string" || !slices.Equal(language.Enum, []string{"", "de", "en", "fr"}) {
+				t.Errorf("language schema = %+v, want a string accepting empty, de, en, and fr", language)
+			}
+			if !slices.Equal(tool.InputSchema.Required, []string{"text"}) {
+				t.Errorf("required = %v, want only text", tool.InputSchema.Required)
+			}
+			return
+		}
+		t.Fatal("tools/list is missing cube_type_text")
+	})
+
 	calls := []struct {
 		id        int
 		name      string
@@ -187,6 +269,86 @@ func TestMCPInitializeAndToolsList(t *testing.T) {
 			t.Fatalf("invalid tools/call %s status=%d body=%s", call.name, response.Code, response.Body.String())
 		}
 	}
+
+	t.Run("type text layouts", func(t *testing.T) {
+		usKeys := [][2]byte{{0x00, 0x1c}, {0x00, 0x1d}, {0x00, 0x2e}}
+		for _, tt := range []struct {
+			name    string
+			args    string
+			keys    [][2]byte
+			skipped string
+		}{
+			{"omitted language", `{"text":"yz=ä","delayMs":0}`, usKeys, "ä"},
+			{"empty language", `{"text":"yz=ä","delayMs":0,"language":""}`, usKeys, "ä"},
+			{"English", `{"text":"yz=ä","delayMs":0,"language":"en"}`, usKeys, "ä"},
+			{
+				"German", `{"text":"yzYZ/\\@|()[]{}=ä🙂☃🙂","delayMs":0,"language":"de"}`,
+				[][2]byte{
+					{0x00, 0x1d}, {0x00, 0x1c}, {0x02, 0x1d}, {0x02, 0x1c}, // yzYZ
+					{0x02, 0x24}, {0x40, 0x2d}, {0x40, 0x14}, {0x40, 0x64}, // /\@|
+					{0x02, 0x25}, {0x02, 0x26}, {0x40, 0x25}, {0x40, 0x26}, // ()[]
+					{0x40, 0x24}, {0x40, 0x27}, {0x02, 0x27}, {0x00, 0x34}, // {}=ä
+				},
+				"🙂☃🙂",
+			},
+			{
+				"French", `{"text":"aqzwmA10é漢","delayMs":0,"language":"fr"}`,
+				[][2]byte{
+					{0x00, 0x14}, {0x00, 0x04}, {0x00, 0x1a}, {0x00, 0x1d}, {0x00, 0x33}, {0x02, 0x14}, // aqzwmA
+					{0x02, 0x1e}, {0x02, 0x27}, {0x00, 0x1f}, // 10é
+				},
+				"漢",
+			},
+		} {
+			t.Run(tt.name, func(t *testing.T) {
+				firstReport := len(hid.keyboard)
+				body := fmt.Sprintf(`{"jsonrpc":"2.0","id":18,"method":"tools/call","params":{"name":"cube_type_text","arguments":%s}}`, tt.args)
+				response := request(http.MethodPost, body, sessionID)
+				var reply struct {
+					Result struct {
+						IsError           bool
+						StructuredContent *TypeTextResult
+					}
+				}
+				if err := json.Unmarshal(response.Body.Bytes(), &reply); err != nil {
+					t.Fatal(err)
+				}
+				if response.Code != http.StatusOK || reply.Result.IsError || reply.Result.StructuredContent == nil {
+					t.Fatalf("tools/call status=%d body=%s", response.Code, response.Body.String())
+				}
+				want := TypeTextResult{Typed: len(tt.keys), Skipped: tt.skipped, SkippedCount: len([]rune(tt.skipped))}
+				if got := *reply.Result.StructuredContent; got != want {
+					t.Errorf("result = %+v, want %+v", got, want)
+				}
+				reports := hid.keyboard[firstReport:]
+				if len(reports) != 2*len(tt.keys) {
+					t.Fatalf("HID reports = %v, want %d reports", reports, 2*len(tt.keys))
+				}
+				for i, key := range tt.keys {
+					wantDown := []byte{key[0], 0, key[1], 0, 0, 0, 0, 0}
+					if down, up := reports[2*i], reports[2*i+1]; !bytes.Equal(down, wantDown) || !bytes.Equal(up, make([]byte, 8)) {
+						t.Errorf("key %d reports = % x / % x, want % x / all zeros", i, down, up, wantDown)
+					}
+				}
+			})
+		}
+	})
+
+	t.Run("invalid type text language", func(t *testing.T) {
+		for _, language := range []string{"es", "DE", " fr "} {
+			t.Run(language, func(t *testing.T) {
+				before := hid.writes
+				body := fmt.Sprintf(`{"jsonrpc":"2.0","id":19,"method":"tools/call","params":{"name":"cube_type_text","arguments":{"text":"a","language":%q}}}`, language)
+				response := request(http.MethodPost, body, sessionID)
+				if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"isError":true`) {
+					t.Errorf("tools/call status=%d body=%s", response.Code, response.Body.String())
+				}
+				if hid.writes != before {
+					t.Errorf("language rejection wrote %d HID reports", hid.writes-before)
+				}
+			})
+		}
+	})
 
 	closed := request(http.MethodDelete, "", sessionID)
 	if closed.Code != http.StatusNoContent {
