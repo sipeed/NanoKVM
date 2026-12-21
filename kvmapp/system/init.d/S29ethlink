@@ -1,0 +1,51 @@
+#!/bin/sh
+# Fallback link tuning for NanoKVM eth0 (100M PHY).
+# Default: wait for autoneg; only force speed if link/speed is bad.
+# Disable: touch /boot/eth.link-fallback.off on FAT boot partition
+# Force always (100M FD): touch /boot/eth.link-force on FAT boot partition
+
+IF=eth0
+WAIT_SEC=8
+
+case "$1" in
+  start) ;;
+  *) exit 0 ;;
+esac
+
+[ -e /boot/eth.link-fallback.off ] && exit 0
+
+if [ -e /boot/eth.link-force ]; then
+  ethtool -s "$IF" speed 100 duplex full autoneg off 2>/dev/null || true
+  exit 0
+fi
+
+link_ok() {
+  carrier=$(cat "/sys/class/net/$IF/carrier" 2>/dev/null) || carrier=0
+  [ "$carrier" = "1" ] || return 1
+  speed=$(cat "/sys/class/net/$IF/speed" 2>/dev/null) || speed=-1
+  [ "$speed" = "10" ] || [ "$speed" = "100" ] && return 0
+  return 1
+}
+
+try_mode() {
+  speed=$1
+  duplex=$2
+  ethtool -s "$IF" speed "$speed" duplex "$duplex" autoneg off 2>/dev/null || return 1
+  sleep 2
+  link_ok
+}
+
+i=0
+while [ "$i" -lt "$WAIT_SEC" ]; do
+  link_ok && exit 0
+  sleep 1
+  i=$((i + 1))
+done
+
+# autoneg did not yield a usable link — fallbacks (see sipeed/NanoKVM#21 #217 #223)
+try_mode 100 full && exit 0
+try_mode 10 full && exit 0
+try_mode 10 half && exit 0
+
+ethtool -s "$IF" autoneg on 2>/dev/null || true
+exit 0
