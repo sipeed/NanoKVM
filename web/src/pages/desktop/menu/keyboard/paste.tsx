@@ -30,7 +30,8 @@ export const Paste = () => {
     { value: 'en', label: t('keyboard.dropdownEnglish') },
     { value: 'de', label: t('keyboard.dropdownGerman') },
     { value: 'fr', label: t('keyboard.dropdownFrench') },
-    { value: 'ru', label: t('keyboard.dropdownRussian') }
+    { value: 'ru', label: t('keyboard.dropdownRussian') },
+    { value: 'ja', label: t('keyboard.dropdownJapanese') }
   ];
 
   useEffect(() => {
@@ -190,7 +191,7 @@ export const Paste = () => {
         if (code >= 0x00a0 && code <= 0x017e) continue;
         return false;
       } else {
-        // For English/German, only allow ASCII
+        // For English/German/Japanese, only allow ASCII
         if (code <= 0x7f) continue;
         return false;
       }
