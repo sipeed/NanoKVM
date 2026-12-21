@@ -17,8 +17,6 @@ export type RenderedMediaRect = FrameContent;
 const aspectRatioTolerance = 0.01;
 const mediaWidthAttribute = 'data-media-width';
 const mediaHeightAttribute = 'data-media-height';
-const blackPixelThreshold = 32;
-const darkSampleRatio = 0.75;
 
 export const fullFrameContent = (mediaSize: MediaSize): FrameContent => ({
   left: 0,
@@ -61,123 +59,33 @@ export function isMediaReady(screen: Element) {
   return false;
 }
 
-export function detectFrameContent(screen: Element, mediaSize: MediaSize): FrameContent {
+export function sampleMediaFrame(
+  screen: Element,
+  mediaSize: MediaSize,
+  canvas: HTMLCanvasElement
+): ImageData | null {
+  if (
+    !(screen instanceof HTMLVideoElement) &&
+    !(screen instanceof HTMLImageElement) &&
+    !(screen instanceof HTMLCanvasElement)
+  ) {
+    return null;
+  }
+
   const sampleScale = Math.min(1, 640 / mediaSize.width, 360 / mediaSize.height);
   const width = Math.max(1, Math.round(mediaSize.width * sampleScale));
   const height = Math.max(1, Math.round(mediaSize.height * sampleScale));
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context || !drawMediaFrame(context, screen, width, height)) {
-    return fullFrameContent(mediaSize);
-  }
+  if (!context) return null;
 
   try {
-    const pixels = context.getImageData(0, 0, width, height).data;
-    let top = findBorderInset(pixels, width, height, true, 'vertical');
-    let bottom = findBorderInset(pixels, width, height, false, 'vertical');
-    let verticalBorder = isSymmetricBorder(top, bottom, height);
-    const left = findBorderInset(
-      pixels,
-      width,
-      height,
-      true,
-      'horizontal',
-      verticalBorder ? top : 0,
-      verticalBorder ? height - bottom : height
-    );
-    const right = findBorderInset(
-      pixels,
-      width,
-      height,
-      false,
-      'horizontal',
-      verticalBorder ? top : 0,
-      verticalBorder ? height - bottom : height
-    );
-    const horizontalBorder = isSymmetricBorder(left, right, width);
-    if (horizontalBorder) {
-      top = findBorderInset(pixels, width, height, true, 'vertical', left, width - right);
-      bottom = findBorderInset(pixels, width, height, false, 'vertical', left, width - right);
-      verticalBorder = isSymmetricBorder(top, bottom, height);
-    }
-    const frameLeft = horizontalBorder ? (left / width) * mediaSize.width : 0;
-    const frameRight = horizontalBorder ? (right / width) * mediaSize.width : 0;
-    const frameTop = verticalBorder ? (top / height) * mediaSize.height : 0;
-    const frameBottom = verticalBorder ? (bottom / height) * mediaSize.height : 0;
-    return {
-      left: frameLeft,
-      top: frameTop,
-      width: mediaSize.width - frameLeft - frameRight,
-      height: mediaSize.height - frameTop - frameBottom
-    };
+    context.drawImage(screen, 0, 0, width, height);
+    return context.getImageData(0, 0, width, height);
   } catch {
-    return fullFrameContent(mediaSize);
+    return null;
   }
-}
-
-function drawMediaFrame(
-  context: CanvasRenderingContext2D,
-  screen: Element,
-  width: number,
-  height: number
-) {
-  if (
-    screen instanceof HTMLVideoElement ||
-    screen instanceof HTMLImageElement ||
-    screen instanceof HTMLCanvasElement
-  ) {
-    try {
-      context.drawImage(screen, 0, 0, width, height);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  return false;
-}
-
-function findBorderInset(
-  pixels: Uint8ClampedArray,
-  width: number,
-  height: number,
-  fromStart: boolean,
-  axis: 'horizontal' | 'vertical',
-  sampleStart = 0,
-  sampleEnd = axis === 'horizontal' ? height : width
-) {
-  const scanSize = axis === 'horizontal' ? width : height;
-  const sampleSize = Math.max(1, sampleEnd - sampleStart);
-  const lines = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].map(
-    (ratio) => sampleStart + Math.round((sampleSize - 1) * ratio)
-  );
-  const limit = Math.floor(scanSize * 0.45);
-  let inset = 0;
-  for (let offset = 0; offset < limit; offset++) {
-    const darkSamples = lines.filter((line) => {
-      const x = axis === 'horizontal' ? (fromStart ? offset : width - offset - 1) : line;
-      const y = axis === 'horizontal' ? line : fromStart ? offset : height - offset - 1;
-      const index = (y * width + x) * 4;
-      return (
-        pixels[index] <= blackPixelThreshold &&
-        pixels[index + 1] <= blackPixelThreshold &&
-        pixels[index + 2] <= blackPixelThreshold
-      );
-    }).length;
-    const black = darkSamples / lines.length >= darkSampleRatio;
-    if (!black) break;
-    inset = offset + 1;
-  }
-  return inset;
-}
-
-function isSymmetricBorder(start: number, end: number, size: number) {
-  return (
-    start >= Math.max(4, Math.round(size * 0.02)) &&
-    end >= Math.max(4, Math.round(size * 0.02)) &&
-    Math.abs(start - end) <= Math.max(4, Math.round(size * 0.05))
-  );
 }
 
 export function getRenderedMediaRect(
