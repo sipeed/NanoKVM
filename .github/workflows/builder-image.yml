@@ -103,7 +103,7 @@ jobs:
         run: |
           # ghcr.io occasionally times out; a retry is cheaper than rebuilding.
           # Push the immutable sha tag first so a failure there cannot leave
-          # :latest — which release.yml pulls — already moved.
+          # :latest — which the package and full-image workflows pull — already moved.
           for tag in "$SHA" latest; do
             ok=0
             for attempt in 1 2 3; do

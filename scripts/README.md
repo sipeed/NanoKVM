@@ -8,8 +8,8 @@ over the air: `nanokvm_<version>.tar.gz` plus its `latest.json` manifest.
 | `build-in-container.sh` | Builds every riscv64 artifact (`kvm_system`, `libkvm.so`, `NanoKVM-Server`). Runs inside the `nanokvm-builder` image only. |
 | `package.sh` | Stages the package tree, creates the tarball, and writes `latest.json`. |
 | `compare-release.sh` | Diffs a freshly built package against the currently published one. Informational. |
-| `verify-release-assets.sh` | Checks the three GitHub Release assets before publishing or promotion. |
-| `verify-release-tag.sh` | Requires an annotated numeric tag whose commit is on `main`. |
+| `verify-release-assets.sh` | Checks the application package, `latest.json`, and `sha256.txt` before a release is staged. |
+| `verify-release-tag.sh` | Validates an annotated numeric tag whose commit is on `main`. |
 
 ## What the updater expects
 
@@ -52,24 +52,31 @@ make web                   # web/dist
 make package VERSION=2.4.4 # build/release/{nanokvm_2.4.4.tar.gz,latest.json}
 ```
 
-In CI this runs as the **NanoKVM Package** workflow. Pull requests and manual
-runs only create Actions artifacts. For a public release, run **NanoKVM Create
-Tag**, then run **NanoKVM Release** and choose prerelease, stable, or promotion.
-Publishing attaches three assets:
+In CI, the **NanoKVM Full Image** workflow builds both the flashable SD image
+(`<date>_NanoKVM_<version>.img.xz`) and this application package.
 
-Publishing is one-shot: an existing Release or draft is an error, and only a
-published prerelease can be promoted.
+- Every push to `main` refreshes the rolling `canary` prerelease on the GitHub
+  Releases page with both artifacts and their checksums.
+- Pushes to other branches and pull requests build the same outputs but only
+  upload them as Actions artifacts and never create or update a release.
+- Pushing a numeric version tag builds the same outputs and creates a **draft**
+  GitHub Release named after that tag. A maintainer can then edit the draft and
+  publish it from the Releases page. An existing release or draft for the tag
+  is never overwritten.
+
+A published release carries the flashable image, its `.sha256`, the application
+package, and these package assets:
 
 - `nanokvm_<version>.tar.gz`
 - `latest.json`
 - `sha256.txt`
+- `BUILD_INFO.txt` (provenance: source commit, workflow run, immutable builder
+  image digest, and both checksum encodings)
 
-The Actions artifact also includes `BUILD_INFO.txt` with the source commit,
-workflow run, immutable builder image digest, and both checksum encodings; that
-provenance file is not attached to the GitHub release. Uploading the tarball and
-`latest.json` to the CDN is what actually offers the update to devices in the
-field, so that step stays manual. `sha256.txt` is only for users verifying a
-manual download and does not change the on-device `latest.json` contract.
+Uploading the tarball and `latest.json` to the CDN is what actually offers the
+update to devices in the field, so that step stays manual. `sha256.txt` is only
+for users verifying a manual download and does not change the on-device
+`latest.json` contract.
 
 ## Where each file in the package comes from
 

@@ -90,8 +90,9 @@ require_riscv64 "$ROOT/kvmapp/server/dl_lib/libkvm.so"
 require_riscv64 "$ROOT/kvmapp/server/dl_lib/libkvm_mmf.so"
 
 echo "[INFO] staging nanokvm_$VERSION"
-# Clear the whole output directory: release.yml uploads build/release/nanokvm_*
-# by glob, and a leftover tarball from an earlier version would ride along.
+# Clear the whole output directory: release workflows upload
+# build/release/nanokvm_* by glob, and a leftover tarball from an earlier
+# version would ride along.
 rm -rf "$OUT"
 mkdir -p "$STAGE"
 
