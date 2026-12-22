@@ -93,7 +93,11 @@ export const Login = (): ReactElement => {
             name="username"
             rules={[{ required: true, message: t('auth.noEmptyUsername'), min: 1 }]}
           >
-            <Input prefix={<UserOutlined />} placeholder={t('auth.placeholderUsername')} />
+            <Input
+              size="large"
+              prefix={<UserOutlined />}
+              placeholder={t('auth.placeholderUsername')}
+            />
           </Form.Item>
 
           <Form.Item
@@ -101,6 +105,7 @@ export const Login = (): ReactElement => {
             rules={[{ required: true, message: t('auth.noEmptyPassword'), min: 1 }]}
           >
             <Input
+              size="large"
               prefix={<LockOutlined />}
               type="password"
               placeholder={t('auth.placeholderPassword')}
