@@ -17,6 +17,10 @@ const (
 	SwapFile    = "/swapfile"
 	InittabPath = "/etc/inittab"
 	TempInittab = "/etc/.inittab.tmp"
+
+	// maxSwapSizeMB matches the largest swap size offered by the UI. A bound
+	// keeps the device grant from filling the root filesystem with swap.
+	maxSwapSizeMB = 512
 )
 
 func (s *Service) GetSwap(c *gin.Context) {
@@ -41,6 +45,10 @@ func (s *Service) SetSwap(c *gin.Context) {
 		rsp.OkRsp(c)
 		return
 	}
+	if !isValidSwapSize(req.Size) {
+		rsp.ErrRsp(c, -1, "invalid arguments")
+		return
+	}
 
 	if req.Size == 0 {
 		if err := disableSwap(); err != nil {
@@ -63,6 +71,10 @@ func (s *Service) SetSwap(c *gin.Context) {
 	}
 
 	rsp.OkRsp(c)
+}
+
+func isValidSwapSize(size int64) bool {
+	return size >= 0 && size <= maxSwapSizeMB
 }
 
 func getSwapSize() int64 {
@@ -92,6 +104,9 @@ func enableSwap(size int64) error {
 		err := exec.Command("sh", "-c", command).Run()
 		if err != nil {
 			log.Errorf("failed to execute %s: %s", command, err)
+			if removeErr := os.Remove(SwapFile); removeErr != nil && !os.IsNotExist(removeErr) {
+				log.Errorf("failed to delete %s after failed swap setup: %s", SwapFile, removeErr)
+			}
 			return err
 		}
 

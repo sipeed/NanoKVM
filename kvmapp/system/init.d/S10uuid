@@ -65,6 +65,13 @@ if [ "$1" = read-mac ]; then
 	exit $?
 fi
 
+valid_hostname() {
+	case "$1" in
+		''|-*|*-|*[!A-Za-z0-9-]*) return 1 ;;
+	esac
+	[ "${#1}" -le 63 ]
+}
+
 if [ "${1}" = start ]
 then
 	prefix=kvm
@@ -72,19 +79,37 @@ then
 	then
 		prefix=$(cat /boot/hostname.prefix)
 	fi
-	old_hostname=$(cat /etc/hostname)
-	new_hostname=${prefix}-$(sha512sum /sys/class/cvi-base/base_uid | head -c 4)
+	uid_suffix=$(sha512sum /sys/class/cvi-base/base_uid 2>/dev/null | head -c 4)
+	case "$uid_suffix" in
+		[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) ;;
+		*) uid_suffix=0000 ;;
+	esac
+	default_hostname="kvm-${uid_suffix}"
+	old_hostname=$(cat /etc/hostname 2>/dev/null)
+	new_hostname="${prefix}-${uid_suffix}"
 
 	if [ -e /boot/hostname ]
 	then
 		new_hostname=$(cat /boot/hostname)
 	fi
 
+	# /boot/hostname and /boot/hostname.prefix are user input. Anything but a
+	# plain host name label falls back to the generated name.
+	valid_hostname "${new_hostname}" || new_hostname="${default_hostname}"
+
 	if [ "${old_hostname}" != "${new_hostname}" ]
 	then
-		hostname ${new_hostname}
-		echo ${new_hostname} > /etc/hostname
-		sed -i -e "s/${old_hostname}/${new_hostname}/g" /etc/hosts
+		hostname "${new_hostname}"
+		printf '%s\n' "${new_hostname}" > /etc/hostname
+		if valid_hostname "${old_hostname}" && [ -f /etc/hosts ]
+		then
+			# awk -v keeps the names as data rather than sed expression code.
+			awk -v old="${old_hostname}" -v new="${new_hostname}" '
+				{ for (i = 1; i <= NF; i++) if ($i == old) $i = new; print }
+			' /etc/hosts > /etc/hosts.nanokvm.tmp && mv /etc/hosts.nanokvm.tmp /etc/hosts
+		else
+			printf '127.0.0.1\tlocalhost\n127.0.1.1\t%s\n' "${new_hostname}" > /etc/hosts
+		fi
 	fi
 	echo "hostname: ${new_hostname}"
 

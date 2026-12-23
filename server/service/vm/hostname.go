@@ -1,10 +1,11 @@
 package vm
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
+	"sync"
 
 	"NanoKVM-Server/proto"
 
@@ -18,6 +19,20 @@ const (
 	EtcHosts         = "/etc/hosts"
 )
 
+// hostnamePattern is one RFC 1123 label. S10uuid reads the hostname at boot and
+// substitutes it into /etc/hosts as root, so only letters, digits and hyphens
+// may reach the files it reads.
+var hostnamePattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
+
+// hostnameMu serializes writes to /etc/hosts, /boot/hostname and /etc/hostname.
+// Without it concurrent requests can leave the boot and runtime hostname files
+// with different values.
+var hostnameMu sync.Mutex
+
+func isValidHostname(hostname string) bool {
+	return hostnamePattern.MatchString(hostname)
+}
+
 func (s *Service) SetHostname(c *gin.Context) {
 	var req proto.SetHostnameReq
 	var rsp proto.Response
@@ -26,6 +41,13 @@ func (s *Service) SetHostname(c *gin.Context) {
 		rsp.ErrRsp(c, -1, "invalid arguments")
 		return
 	}
+	if !isValidHostname(req.Hostname) {
+		rsp.ErrRsp(c, -1, "invalid hostname")
+		return
+	}
+
+	hostnameMu.Lock()
+	defer hostnameMu.Unlock()
 
 	dataRead, err := os.ReadFile(EtcHostname)
 	if err != nil {
@@ -35,7 +57,9 @@ func (s *Service) SetHostname(c *gin.Context) {
 
 	oldHostname := strings.Replace(string(dataRead), "\n", "", -1)
 
-	if (oldHostname != req.Hostname) {
+	// An empty old name would match between every character of /etc/hosts and
+	// expand the file on each call.
+	if oldHostname != "" && oldHostname != req.Hostname {
 		dataRead, err = os.ReadFile(EtcHosts)
 		if err != nil {
 			rsp.ErrRsp(c, -1, "read Hosts failed")
@@ -50,7 +74,7 @@ func (s *Service) SetHostname(c *gin.Context) {
 		}
 	}
 
-	data := []byte(fmt.Sprintf("%s", req.Hostname))
+	data := []byte(req.Hostname)
 
 	if err := os.WriteFile(BootHostnameFile, data, 0o644); err != nil {
 		rsp.ErrRsp(c, -2, "failed to write data")

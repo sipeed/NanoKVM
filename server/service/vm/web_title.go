@@ -3,6 +3,7 @@ package vm
 import (
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"NanoKVM-Server/proto"
 
@@ -12,13 +13,24 @@ import (
 
 const (
 	WebTitleFile = "/etc/kvm/web-title"
+
+	// maxWebTitleLength bounds the file written to the root filesystem.
+	maxWebTitleLength = 128
 )
+
+func isValidWebTitle(title string) bool {
+	return utf8.RuneCountInString(title) <= maxWebTitleLength
+}
 
 func (s *Service) SetWebTitle(c *gin.Context) {
 	var req proto.SetWebTitleReq
 	var rsp proto.Response
 
 	if err := proto.ParseFormRequest(c, &req); err != nil {
+		rsp.ErrRsp(c, -1, "invalid arguments")
+		return
+	}
+	if !isValidWebTitle(req.Title) {
 		rsp.ErrRsp(c, -1, "invalid arguments")
 		return
 	}

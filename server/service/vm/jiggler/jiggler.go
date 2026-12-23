@@ -2,6 +2,7 @@ package jiggler
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"sync"
@@ -15,7 +16,14 @@ import (
 const (
 	ConfigFile = "/etc/kvm/mouse-jiggler"
 	Interval   = 15 * time.Second
+
+	ModeRelative = "relative"
+	ModeAbsolute = "absolute"
 )
+
+func isValidMode(mode string) bool {
+	return mode == ModeRelative || mode == ModeAbsolute
+}
 
 var (
 	jiggler Jiggler
@@ -36,7 +44,7 @@ func GetJiggler() *Jiggler {
 			mutex:       sync.Mutex{},
 			enabled:     false,
 			running:     false,
-			mode:        "relative",
+			mode:        ModeRelative,
 			lastUpdated: time.Now(),
 		}
 
@@ -45,8 +53,8 @@ func GetJiggler() *Jiggler {
 			return
 		}
 
-		mode := strings.ReplaceAll(string(content), "\n", "")
-		if mode != "" {
+		mode := strings.TrimSpace(strings.ReplaceAll(string(content), "\n", ""))
+		if isValidMode(mode) {
 			jiggler.mode = mode
 		}
 
@@ -57,6 +65,13 @@ func GetJiggler() *Jiggler {
 }
 
 func (j *Jiggler) Enable(mode string) error {
+	if mode == "" {
+		mode = ModeRelative
+	}
+	if !isValidMode(mode) {
+		return errors.New("invalid mouse jiggler mode")
+	}
+
 	err := os.WriteFile(ConfigFile, []byte(mode), 0644)
 	if err != nil {
 		return err
@@ -75,7 +90,7 @@ func (j *Jiggler) Disable() error {
 	}
 
 	j.enabled = false
-	j.mode = "relative"
+	j.mode = ModeRelative
 
 	return nil
 }
@@ -138,7 +153,7 @@ func move(mode string) {
 
 	h := hid.GetHid()
 
-	if mode == "absolute" {
+	if mode == ModeAbsolute {
 		if err := h.WriteAbsoluteMouseReport([]byte{0x00, 0x00, 0x3f, 0x00, 0x3f, 0x00}); err != nil {
 			return
 		}
