@@ -5,23 +5,18 @@ import (
 	"NanoKVM-Server/service/stream"
 	"NanoKVM-Server/service/vm"
 	"bytes"
-	"fmt"
 	"image/jpeg"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
 )
 
-var crlf = []byte("\r\n")
-
 type Streamer struct {
 	mutex          sync.Mutex
-	clients        map[*gin.Context]bool
-	clientSnapshot atomic.Pointer[[]*gin.Context]
+	clients        map[*client]bool
+	clientSnapshot atomic.Pointer[[]*client]
 	running        int32
 	frameMutex     sync.RWMutex
 	latestFrame    LatestFrame
@@ -31,14 +26,14 @@ type Streamer struct {
 
 func NewStreamer() *Streamer {
 	s := &Streamer{
-		clients: make(map[*gin.Context]bool),
+		clients: make(map[*client]bool),
 	}
 	s.updateClientSnapshotLocked()
 
 	return s
 }
 
-func (s *Streamer) AddClient(c *gin.Context) {
+func (s *Streamer) addClient(c *client) {
 	s.mutex.Lock()
 	s.clients[c] = true
 	count := s.updateClientSnapshotLocked()
@@ -53,7 +48,7 @@ func (s *Streamer) AddClient(c *gin.Context) {
 	}
 }
 
-func (s *Streamer) RemoveClient(c *gin.Context) {
+func (s *Streamer) removeClient(c *client) {
 	s.mutex.Lock()
 	delete(s.clients, c)
 	count := s.updateClientSnapshotLocked()
@@ -66,7 +61,7 @@ func (s *Streamer) RemoveClient(c *gin.Context) {
 }
 
 func (s *Streamer) updateClientSnapshotLocked() int {
-	clients := make([]*gin.Context, 0, len(s.clients))
+	clients := make([]*client, 0, len(s.clients))
 	for c := range s.clients {
 		clients = append(clients, c)
 	}
@@ -75,7 +70,7 @@ func (s *Streamer) updateClientSnapshotLocked() int {
 	return len(clients)
 }
 
-func (s *Streamer) getClients() []*gin.Context {
+func (s *Streamer) getClients() []*client {
 	clients := s.clientSnapshot.Load()
 	if clients == nil {
 		return nil
@@ -151,10 +146,7 @@ func (s *Streamer) streamFrames(screen *common.Screen, acquire func(uint16, uint
 		}
 
 		for _, client := range clients {
-			if err := writeFrame(client, data); err != nil {
-				log.Errorf("failed to write mjpeg frame for client %s: %s", client.Request.RemoteAddr, err)
-				s.RemoveClient(client)
-			}
+			client.offer(data)
 		}
 
 		stream.GetFrameRateCounter().Update()
@@ -228,31 +220,4 @@ func (s *Streamer) getLatestFrame() (LatestFrame, bool) {
 		Height:     s.latestFrame.Height,
 		CapturedAt: s.latestFrame.CapturedAt,
 	}, true
-}
-
-func writeFrame(c *gin.Context, data []byte) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = c.Request.Context().Err()
-			if err == nil {
-				err = fmt.Errorf("panic recovered in writeFrame: %v", r)
-			}
-		}
-	}()
-
-	header := "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + strconv.Itoa(len(data)) + "\r\n\r\n"
-	if _, err = c.Writer.WriteString(header); err != nil {
-		return err
-	}
-
-	if _, err = c.Writer.Write(data); err != nil {
-		return err
-	}
-
-	if _, err = c.Writer.Write(crlf); err != nil {
-		return err
-	}
-
-	c.Writer.Flush()
-	return nil
 }
