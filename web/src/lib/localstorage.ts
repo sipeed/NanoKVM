@@ -68,8 +68,9 @@ export function setVideoMode(mode: string) {
 
 export function getVideoScale(): number | null {
   const scale = localStorage.getItem(VIDEO_SCALE_KEY);
-  if (scale && Number(scale)) {
-    return Number(scale);
+  const parsed = scale ? Number(scale) : NaN;
+  if (Number.isFinite(parsed) && parsed > 0) {
+    return parsed;
   }
   return null;
 }
