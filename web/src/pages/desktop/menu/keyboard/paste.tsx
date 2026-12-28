@@ -37,6 +37,11 @@ export const Paste = () => {
     setIsClipboardSupported('clipboard' in navigator);
   }, []);
 
+  // Losing console control unmounts the menu without closing the dialog.
+  useEffect(() => {
+    return () => setKeyboardLock({ source: 'paste-modal', locked: false });
+  }, [setKeyboardLock]);
+
   function onChange(e: ChangeEvent<HTMLTextAreaElement>) {
     const value = e.target.value;
     setStatus(isValidForLanguage(value, langue) ? '' : 'error');
