@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useAuth } from '@/contexts/auth.ts';
 import { Splitter, Tag, Tooltip } from 'antd';
-import { useAtom, useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { LockIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from 'react-responsive';
@@ -20,6 +20,7 @@ import {
   selectedOriginalResolutionAtom,
   videoModeAtom
 } from '@/jotai/screen.ts';
+import { viewOnlyAtom } from '@/jotai/settings.ts';
 import { Head } from '@/components/head.tsx';
 import { NoConsoleAccess } from '@/pages/no-console-access.tsx';
 
@@ -56,7 +57,9 @@ function getVideoMode() {
 const Console = () => {
   const { t } = useTranslation();
   const { hasPermission } = useAuth();
-  const canControl = hasPermission('console.control');
+  const hasControl = hasPermission('console.control');
+  const viewOnly = useAtomValue(viewOnlyAtom);
+  const canControl = hasControl && !viewOnly;
   const canAi = hasPermission('ai');
   const isBigScreen = useMediaQuery({ minWidth: 850 });
   const [activeVideoMode] = useState(getVideoMode);
@@ -80,10 +83,9 @@ const Console = () => {
     }
   }, [canAi, isPicoclawChatOpen, setPicoclawChatOpen]);
 
-  // Declared before the connection effect so the gate is in place before the
-  // console socket can send anything. Kept separate from it because a
-  // permission change must not tear the connection down on its own.
-  useEffect(() => {
+  // Block the input components' unconditional cleanup reports before their
+  // passive effects run. Even a neutral report can interrupt an MCP action.
+  useLayoutEffect(() => {
     client.setViewOnly(!canControl);
   }, [canControl]);
 
@@ -230,7 +232,7 @@ const Console = () => {
 
       {videoMode && (
         <div className="relative flex h-full min-h-0 w-full min-w-0">
-          <Menu />
+          <Menu canControl={canControl} />
           <div className="h-full min-h-0 w-full min-w-0">
             <Splitter
               className="h-full w-full"
@@ -242,7 +244,7 @@ const Console = () => {
                   <Screen />
                   <CaptureStatusOverlay status={captureStatus} />
                   {!canControl && (
-                    <Tooltip title={t('desktop.readOnlyTip')}>
+                    <Tooltip title={hasControl ? null : t('desktop.readOnlyTip')}>
                       {/* A label over the video: the tag keeps the app's chip shape, the
                           inline style survives being drawn on top of the stream */}
                       <Tag

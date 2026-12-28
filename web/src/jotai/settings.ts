@@ -1,4 +1,13 @@
 import { atom } from 'jotai';
+import { atomWithStorage, createJSONStorage } from 'jotai/utils';
+
+// Restore before the first render so a watching tab never briefly sends input.
+export const viewOnlyAtom = atomWithStorage(
+  'nano-kvm-view-only',
+  false,
+  createJSONStorage<boolean>(() => sessionStorage),
+  { getOnInit: true }
+);
 
 // menu bar disabled items
 export const menuDisabledItemsAtom = atom<string[]>([]);

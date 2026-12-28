@@ -47,6 +47,8 @@ export class WsClient {
   private reconnectAttempts = 0;
   private shouldReconnect = true;
   private viewOnly = false;
+  private keyboardHeld = false;
+  private heldMouse: Uint8Array | null = null;
 
   private readonly eventHandlers = new Map<string, Set<MessageHandler>>();
 
@@ -67,6 +69,25 @@ export class WsClient {
   // reaching the target when the grant is revoked mid-session.
   public setViewOnly(viewOnly: boolean): void {
     this.viewOnly = viewOnly;
+    if (viewOnly) {
+      this.keyboardHeld = false;
+      this.heldMouse = null;
+    }
+  }
+
+  // Only an operator voluntarily switching to view-only may send releases.
+  // A permission revocation must close the input gate without writing anything.
+  public releaseHeldInput(): void {
+    if (this.keyboardHeld) {
+      this.send(new Uint8Array([MessageEvent.Keyboard, 0, 0, 0, 0, 0, 0, 0, 0]));
+    }
+    if (this.heldMouse) {
+      // Preserve absolute coordinates, never replay relative movement or scroll.
+      const release = new Uint8Array(this.heldMouse.length);
+      release[0] = MessageEvent.Mouse;
+      if (release.length === 7) release.set(this.heldMouse.subarray(2, 6), 2);
+      this.send(release);
+    }
   }
 
   public close(): void {
@@ -127,6 +148,12 @@ export class WsClient {
       this.instance.send(JSON.stringify(data));
     }
 
+    const report = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
+    if (report[0] === MessageEvent.Keyboard) {
+      this.keyboardHeld = report.some((value, index) => index > 0 && value !== 0);
+    } else if (report[0] === MessageEvent.Mouse) {
+      this.heldMouse = report[1] ? new Uint8Array(report) : null;
+    }
     return true;
   }
 
@@ -230,6 +257,8 @@ export class WsClient {
   }
 
   private cleanup(): void {
+    this.keyboardHeld = false;
+    this.heldMouse = null;
     this.stopHeartbeat();
 
     if (this.reconnectTimer) {
