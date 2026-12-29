@@ -1,3 +1,9 @@
+## Unreleased
+
+### Bug Fixes
+
+* Add `S29ethlink` init script: wait for 100M autonegotiation, then fall back to fixed 10/100 Mbps modes when the link does not come up on some switches and routers ([#7](https://github.com/sipeed/NanoKVM/issues/7), [#21](https://github.com/sipeed/NanoKVM/issues/21), [#217](https://github.com/sipeed/NanoKVM/issues/217), [#223](https://github.com/sipeed/NanoKVM/issues/223)).
+
 ## 2.5.4 (2026-11-10)
 
 ### Features
