@@ -101,8 +101,8 @@ func buildKeyComboReport(keys []string) ([]byte, error) {
 	return report, nil
 }
 
-func buildTypeReports(text string) ([][]byte, []rune) {
-	charMap := hid.GetCharMap("")
+func buildTypeReports(text, language string) ([][]byte, []rune) {
+	charMap := hid.GetCharMap(language)
 	reports := make([][]byte, 0, len(text)*2)
 	skipped := make([]rune, 0)
 

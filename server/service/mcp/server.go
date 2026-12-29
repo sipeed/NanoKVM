@@ -32,8 +32,9 @@ const (
 )
 
 type TypeTextParams struct {
-	Text    string `json:"text" jsonschema:"text to type on the remote host"`
-	DelayMS *int   `json:"delayMs,omitempty" jsonschema:"delay between typed characters in milliseconds"`
+	Text     string `json:"text" jsonschema:"text to type on the remote host"`
+	Language string `json:"language,omitempty" jsonschema:"keyboard layout of the remote host"`
+	DelayMS  *int   `json:"delayMs,omitempty" jsonschema:"delay between typed characters in milliseconds"`
 }
 
 type TypeTextResult struct {
@@ -119,12 +120,21 @@ func registerTools(server *protocol.Server, executor *toolExecutor, remote *Remo
 
 func typeTextHandler(executor *toolExecutor, remote *Remote) protocol.ToolHandlerFor[TypeTextParams, TypeTextResult] {
 	return func(ctx context.Context, _ *protocol.CallToolRequest, input TypeTextParams) (*protocol.CallToolResult, TypeTextResult, error) {
+		language := input.Language
+		switch language {
+		case "en":
+			language = ""
+		case "", "de", "fr":
+		default:
+			return nil, TypeTextResult{}, fmt.Errorf("unsupported keyboard language %q", language)
+		}
+
 		textRunes := []rune(input.Text)
 		if len(textRunes) > maxTypeTextRunes {
 			return nil, TypeTextResult{}, fmt.Errorf("text exceeds maximum length of %d runes", maxTypeTextRunes)
 		}
 		delay := time.Duration(resolveDelayMS(input.DelayMS, defaultTypeDelayMS)) * time.Millisecond
-		reports, _ := buildTypeReports(input.Text)
+		reports, skipped := buildTypeReports(input.Text, language)
 		typeableRunes := len(reports) / 2
 		if time.Duration(typeableRunes)*delay > maxTypeTextDuration {
 			return nil, TypeTextResult{}, fmt.Errorf("typing duration exceeds %s for %d typeable runes at %s delay", maxTypeTextDuration, typeableRunes, delay)
@@ -135,8 +145,7 @@ func typeTextHandler(executor *toolExecutor, remote *Remote) protocol.ToolHandle
 		}
 		defer release()
 
-		skipped, err := remote.TypeText(operationCtx, input.Text, delay)
-		if err != nil {
+		if err := remote.writeTypeReports(operationCtx, reports, delay); err != nil {
 			return nil, TypeTextResult{}, err
 		}
 
@@ -399,7 +408,12 @@ func (e *toolExecutor) begin(ctx context.Context, kind inputcontrol.OperationKin
 
 func typeTextSchema() *jsonschema.Schema {
 	return objectSchema(map[string]*jsonschema.Schema{
-		"text":    {Type: "string", Description: "Text to type on the remote host", MaxLength: jsonschema.Ptr(maxTypeTextRunes)},
+		"text": {Type: "string", Description: "Text to type on the remote host", MaxLength: jsonschema.Ptr(maxTypeTextRunes)},
+		"language": {
+			Type:        "string",
+			Description: "Keyboard layout on the remote host. Omit or use an empty string or en for US, de for German, or fr for French",
+			Enum:        []any{"", "en", "de", "fr"},
+		},
 		"delayMs": integerSchema(fmt.Sprintf("Delay between typed characters in milliseconds; defaults to %d when omitted, and 0 disables the delay", defaultTypeDelayMS), 0, 1000),
 	}, "text")
 }
