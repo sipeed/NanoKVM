@@ -166,6 +166,30 @@ func LangueSwitch(base map[rune]Char, lang string) map[rune]Char {
 		m['@'] = Char{0x40, 39}     // AltGr+0
 		m['\u20AC'] = Char{0x40, 8} // € AltGr+E
 
+	case "ja":
+		// Japanese JIS (106/109) layout. Letters, digits and , . / keep their
+		// US positions; only the symbols below move.
+		m['"'] = Char{2, 31}   // Shift + 2
+		m['&'] = Char{2, 35}   // Shift + 6
+		m['\''] = Char{2, 36}  // Shift + 7
+		m['('] = Char{2, 37}   // Shift + 8
+		m[')'] = Char{2, 38}   // Shift + 9
+		m['='] = Char{2, 45}   // Shift + -
+		m['^'] = Char{0, 46}   // ^ key (US =)
+		m['~'] = Char{2, 46}   // Shift + ^
+		m['@'] = Char{0, 47}   // @ key (US [)
+		m['`'] = Char{2, 47}   // Shift + @
+		m['['] = Char{0, 48}   // [ key (US ])
+		m['{'] = Char{2, 48}   // Shift + [
+		m[']'] = Char{0, 50}   // ] key (Non-US #)
+		m['}'] = Char{2, 50}   // Shift + ]
+		m['+'] = Char{2, 51}   // Shift + ;
+		m[':'] = Char{0, 52}   // : key (US ')
+		m['*'] = Char{2, 52}   // Shift + :
+		m['\\'] = Char{0, 135} // Ro key (International1)
+		m['_'] = Char{2, 135}  // Shift + Ro
+		m['|'] = Char{2, 137}  // Shift + Yen (International3)
+
 	}
 	return m
 }
