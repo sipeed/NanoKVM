@@ -22,15 +22,12 @@ import { MouseMode } from './mouse-mode.tsx';
 import { ResetHid } from './reset-hid.tsx';
 import { Speed } from './speed.tsx';
 
-export const Mouse = () => {
+export const Mouse = ({ canControl }: { canControl: boolean }) => {
   const { t } = useTranslation();
   const { hasPermission } = useAuth();
   // HID mode and the HID reset are device settings: the API rejects them
   // without the grant, so the menu must not offer them either.
   const canDevice = hasPermission('device');
-  // The input region maps pointer motion onto the target screen, so changing
-  // it is part of input control.
-  const canControl = hasPermission('console.control');
 
   const setMouseStyle = useSetAtom(mouseStyleAtom);
   const setMouseMode = useSetAtom(mouseModeAtom);

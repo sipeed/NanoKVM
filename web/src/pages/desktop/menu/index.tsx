@@ -26,15 +26,15 @@ import { Script } from './script';
 import { Settings } from './settings';
 import { Storage } from './storage';
 import { Terminal } from './terminal';
+import { ViewOnly } from './view-only.tsx';
 import { Wol } from './wol';
 
-export const Menu = () => {
+export const Menu = ({ canControl }: { canControl: boolean }) => {
   const nodeRef = useRef<HTMLDivElement | null>(null);
   const { hasPermission } = useAuth();
   // Every media grant implies reading the library, so this alone decides whether
   // the storage menu has anything to show.
   const canLibrary = hasPermission('library.read');
-  const canControl = hasPermission('console.control');
   const canTerminal = hasPermission('terminal');
   const canAi = hasPermission('ai');
   const canPower = hasPermission('power');
@@ -119,8 +119,9 @@ export const Menu = () => {
             <Divider type="vertical" />
 
             <Screen />
+            {hasPermission('console.control') && <ViewOnly />}
             {canControl && <Keyboard />}
-            <Mouse />
+            <Mouse canControl={canControl} />
             <Divider type="vertical" />
 
             {canLibrary && isEnabled('storage') && <Storage />}

@@ -63,6 +63,11 @@ export const LeaderKey = () => {
     };
   }, [isFocused]);
 
+  // Losing console control unmounts the menu without closing the dialog.
+  useEffect(() => {
+    return () => setKeyboardLock({ source: 'leader-key-recorder', locked: false });
+  }, [setKeyboardLock]);
+
   function openModal() {
     setKeyboardLock({ source: 'leader-key-recorder', locked: true });
     setIsLeaderKeyEnable(!!leaderKey);
