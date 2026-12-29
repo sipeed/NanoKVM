@@ -20,7 +20,7 @@ require (
 	github.com/rs/cors/wrapper/gin v0.0.0-20240830163046-1084d89a1692
 	github.com/sirupsen/logrus v1.9.3
 	github.com/spf13/viper v1.19.0
-	github.com/unrolled/secure v1.15.0
+	github.com/unrolled/secure v1.18.0
 	golang.org/x/crypto v0.52.0
 	golang.org/x/sys v0.45.0
 	gopkg.in/yaml.v3 v3.0.1
