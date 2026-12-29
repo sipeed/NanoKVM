@@ -6,6 +6,7 @@ system_bin=/tmp/kvm_system/kvm_system
 maintenance_marker=/run/nanokvm-hdmi-maintenance
 # The station writes "ready" here after syncing the factory configuration.
 factory_hold=/run/nanokvm-factory-hold
+legacy_factory=/run/nanokvm-factory-legacy
 
 if [ "${NANOKVM_SERVICE_LOCK_FD:-}" = 9 ]; then
     # The EDID tool holds this lock across stop, driver handoff and resume.
@@ -98,7 +99,9 @@ start_services() {
         return "$?"
     fi
 
-    NANOKVM_SERVICE_LOCK_FD=9 /etc/init.d/S16lontium start || return 1
+    if [ ! -f "$legacy_factory" ]; then
+        NANOKVM_SERVICE_LOCK_FD=9 /etc/init.d/S16lontium start || return 1
+    fi
 
     rm -rf /tmp/server || return 1
     cp -r /kvmapp/server /tmp/ || return 1
@@ -186,6 +189,15 @@ case "$1" in
         mv "$web_dir/original.ico" "$web_dir/sipeed.ico"
     fi
 
+    if [ -f /boot/factory.ini ] && grep -q '"profile": "sipeed"' /kvmapp/.factory-release.json 2>/dev/null; then
+        touch "$legacy_factory" || exit 1
+        if [ -f /kvmapp/kvm_new_app ]; then
+            prepare_system || exit 1
+            rm -f /run/nanokvm-hardware-reboot /tmp/watchdog || exit 1
+            sync
+            exit 0
+        fi
+    fi
     start_services || exit 1
    ;;
 

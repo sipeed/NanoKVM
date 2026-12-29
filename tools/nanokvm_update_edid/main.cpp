@@ -279,6 +279,18 @@ void usage(const char *name)
     std::printf("Usage: %s EDID.bin\n       %s --read OUTPUT.bin\n       %s --check [EDID.bin]\n       %s --recover\n", name, name, name, name);
 }
 
+bool legacy_factory_write()
+{
+    if (access("/run/nanokvm-factory-legacy", F_OK) != 0 || access("/boot/factory.ini", F_OK) != 0)
+        return false;
+    std::istringstream parent(read_file("/proc/" + std::to_string(getppid()) + "/cmdline", 4096));
+    std::string arg;
+    while (std::getline(parent, arg, '\0')) {
+        if (arg == "/usr/lib/nanokvm-factory/additional.py") return true;
+    }
+    return false;
+}
+
 int run(int argc, char **argv)
 {
     if (argc == 2 && std::string(argv[1]) == "--help") { usage(argv[0]); return 0; }
@@ -290,6 +302,11 @@ int run(int argc, char **argv)
     } else if (argc == 3 && std::string(argv[1]) == "--read") { operation = "read"; path = argv[2]; }
     else if (argc == 2 && argv[1][0] != '-') { operation = "write"; path = argv[1]; }
     else { usage(argv[0]); return 2; }
+
+    if (operation == "write" && path == "/kvmapp/system/tool/E21_NanoKVM.bin" && legacy_factory_write()) {
+        std::puts("Sipeed factory: EDID skipped");
+        return 0;
+    }
 
     std::string requested;
     if (operation == "write" || (operation == "check" && !path.empty())) {

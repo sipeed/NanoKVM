@@ -1,4 +1,5 @@
 #include "config.h"
+#include <sys/file.h>
 
 using namespace maix;
 using namespace maix::sys;
@@ -167,13 +168,13 @@ void* thread_sys_handle(void * arg)
 int main(int argc, char* argv[])
 {
     // Catch SIGINT signal(e.g. Ctrl + C), and set exit flag to true.
-    signal(SIGINT, [](int sig){ 
+    signal(SIGINT, [](int sig){
 	kvm_sys_state.oled_thread_running = 0;
 	kvm_sys_state.key_thread_running = 0;
 	kvm_sys_state.sys_thread_running = 0;
-	app::set_exit_flag(true); 
+	app::set_exit_flag(true);
 	log::info("[kvms]Prepare to exit\n");
-	});	
+	});
 
 	pthread_t sys_state_thread;
 	pthread_t display_thread;
@@ -208,6 +209,15 @@ int main(int argc, char* argv[])
 		if(app::need_exit()) return 0;
 		time::sleep_ms(100);
 	}
+
+	if(access("/run/nanokvm-factory-legacy", F_OK) == 0){
+		int fd = open("/var/lib/nanokvm-factory/worker.lock", O_RDONLY | O_CLOEXEC);
+		if(fd < 0) return 1;
+		int result = flock(fd, LOCK_SH);
+		close(fd);
+		if(result != 0) return 1;
+	}
+
 	if(app::need_exit()) return 0;
 
 	OLED_state = oled_exist();
