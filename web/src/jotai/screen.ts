@@ -1,6 +1,7 @@
 import { atom } from 'jotai';
 
 import { ControlRegionMode, InputRegion } from '@/types';
+import { getVideoScale } from '@/lib/localstorage.ts';
 
 export const isHdmiEnabledAtom = atom(true);
 
@@ -10,7 +11,7 @@ export const isHdmiEnabledAtom = atom(true);
 // mjpeg: stream JPEG over HTTP
 export const videoModeAtom = atom('');
 
-export const videoScaleAtom = atom<number>(1.0);
+export const videoScaleAtom = atom<number>(getVideoScale() ?? 1.0);
 
 // currently effective absolute mouse input region
 export const inputRegionAtom = atom<InputRegion | null>(null);
