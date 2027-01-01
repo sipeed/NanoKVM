@@ -441,15 +441,58 @@ const en = {
       okBtn: 'Yes',
       cancelBtn: 'No'
     },
+    syslog: {
+      title: 'Remote Syslog',
+      recent: 'Recent',
+      archive: 'Archive',
+      archiveDescription:
+        'Saved messages, newest first. New entries can take 2 hours to appear. You can still read saved logs when saving is off.',
+      archiveFilter: 'Search saved messages',
+      noArchive: 'No saved messages.',
+      unavailable: 'Remote Syslog is unavailable.',
+      checkOlder: 'No matches on this page. Try older messages.',
+      incomplete: 'Some saved messages could not be read.',
+      end: 'No earlier saved messages.',
+      loadEarlier: 'Load earlier messages',
+      description: 'Newest first. Times are local. Earlier messages come from saved logs.',
+      filter: 'Filter by sender or message',
+      refresh: 'Refresh',
+      empty: 'No messages yet.',
+      noMatches: 'No matching messages.',
+      failed: 'Could not load messages.'
+    },
     settings: {
       title: 'Settings',
+      syslog: {
+        title: 'Remote Syslog',
+        enabled: 'Receive syslog over UDP',
+        security:
+          'Use a trusted network. UDP messages are unencrypted and sender addresses can be forged.',
+        listen: 'NanoKVM IPv4 address and UDP port',
+        sources: 'Allowed sender IPv4 addresses',
+        anySource: 'Any IPv4 address',
+        sourcesDesc:
+          'Leave blank to accept messages from any IPv4 address that can reach this port.',
+        persist: 'Save logs to the SD card',
+        persistDesc:
+          'With saving off, RAM holds the latest 128 messages. Keeping more requires an SD card. To reduce card writes, NanoKVM saves batches every 2 hours or at 256 KiB, sooner for critical messages. Compressed logs are limited to 14 days, 16 MiB, or 32 files.',
+        exposeToMCP: 'Share logs with MCP',
+        exposeToMCPDesc:
+          'When MCP is enabled, anyone with its API key can read recent and saved messages.',
+        save: 'Save',
+        invalidListen: 'Enter a local IPv4 address and a port from 1 to 65535.',
+        invalidSources:
+          'Enter private IPv4 addresses separated by commas or line breaks, or clear the field.',
+        loadFailed: 'Could not load syslog settings.',
+        saveFailed: 'Could not save settings. Check the address and port.'
+      },
       mcp: {
         title: 'MCP Service',
         service: 'Remote control MCP',
         serviceDesc:
           'Allow trusted MCP clients to control the keyboard and mouse and capture screenshots',
         securityWarning:
-          'Anyone with this API key can control the remote host and view its screen. Use HTTPS and enable it only on trusted networks.',
+          'Anyone with this API key can control the remote host, view its screen, and read remote syslog records (if configured). Use HTTPS and enable it only on trusted networks.',
         endpoint: 'Endpoint',
         apiKey: 'API Key',
         regenerateConfirmTitle: 'Regenerate MCP API key?',
@@ -810,6 +853,7 @@ const en = {
           device: 'Device settings',
           network: 'Network settings',
           update: 'System update',
+          syslogRead: 'Read Remote Syslog',
           mcp: 'MCP service',
           tailscale: 'Tailscale',
           ai: 'AI assistant',
@@ -828,8 +872,10 @@ const en = {
             'Enables SSH (also root), reboots the device, hands the raw data partition to the target machine, and changes the OLED, HDMI, mDNS, memory and swap settings.',
           effectNetwork: 'Changes Wi-Fi, DNS and TLS, which can take this device off the network.',
           effectUpdate: 'Installs firmware and application packages.',
+          effectSyslogRead:
+            'Shows recent and saved messages, which may contain sensitive data. Only administrators can change receiver settings.',
           effectMcp:
-            'Issues a device-wide API key that drives the keyboard, mouse and screenshots outside the web session; a copied key keeps working after this grant is revoked unless the key is regenerated, which is offered when the grant is removed.',
+            'A device-wide API key can control the keyboard and mouse, take screenshots, and, if configured, read remote logs without syslog.read. It works outside the web session. Copied keys remain valid after revocation until you regenerate the key. You’ll be prompted when you remove this grant.',
           effectTailscale: 'Joins this device to a VPN mesh.',
           effectAi:
             'Drives the device through a local interface that the other grants do not restrict, so this is effectively full device control.',

@@ -424,14 +424,53 @@ const zh = {
       okBtn: '确认',
       cancelBtn: '取消'
     },
+    syslog: {
+      title: '远程日志',
+      recent: '最近',
+      archive: '归档',
+      archiveDescription:
+        '已保存的消息按从新到旧排列。新消息可能需要 2 小时才会显示。关闭保存后，仍可查看已保存的日志。',
+      archiveFilter: '搜索已保存的消息',
+      noArchive: '暂无已保存的消息。',
+      unavailable: '远程日志暂不可用。',
+      checkOlder: '此页无匹配的消息，请查看更早的消息。',
+      incomplete: '部分已保存的消息无法读取。',
+      end: '没有更早的已保存消息。',
+      loadEarlier: '加载更早的消息',
+      description: '按从新到旧排列，以本地时间显示。更早的消息来自已保存的日志。',
+      filter: '按发送方或消息内容筛选',
+      refresh: '刷新',
+      empty: '暂无消息。',
+      noMatches: '没有匹配的消息。',
+      failed: '无法加载消息。'
+    },
     settings: {
       title: '设置',
+      syslog: {
+        title: '远程日志',
+        enabled: '通过 UDP 接收系统日志',
+        security: '请仅在可信网络中使用。UDP 消息未加密，发送方地址可能被伪造。',
+        listen: 'NanoKVM IPv4 地址和 UDP 端口',
+        sources: '允许的发送方 IPv4 地址',
+        anySource: '任意 IPv4 地址',
+        sourcesDesc: '留空即可接收来自任何可访问此端口的 IPv4 地址的消息。',
+        persist: '将日志保存到 SD 卡',
+        persistDesc:
+          '关闭保存后，内存仅保留最近 128 条消息。保留更多消息需要 SD 卡。为减少写入次数，NanoKVM 每 2 小时或在日志累积到 256 KiB 时批量写入 SD 卡。严重消息可提前写入。压缩日志的保留上限为 14 天、16 MiB 或 32 个文件，以先达到的限制为准。',
+        exposeToMCP: '允许 MCP 读取日志',
+        exposeToMCPDesc: '启用 MCP 后，持有其 API 密钥的用户可读取最近和已保存的消息。',
+        save: '保存',
+        invalidListen: '请输入本地 IPv4 地址及 1 至 65535 之间的端口号。',
+        invalidSources: '请输入私有 IPv4 地址，多个地址请用逗号或换行分隔，或清空此字段。',
+        loadFailed: '无法加载远程日志设置。',
+        saveFailed: '无法保存设置，请检查地址和端口。'
+      },
       mcp: {
         title: 'MCP 服务',
         service: '远程控制 MCP',
         serviceDesc: '允许可信的 MCP 客户端控制键盘、鼠标并获取屏幕截图',
         securityWarning:
-          '任何持有此 API key 的人都可以控制远程主机并查看屏幕，请使用 HTTPS，并仅在可信网络中启用。',
+          '任何持有此 API 密钥的人都可以控制远程主机、查看其屏幕并读取远程系统日志记录（如已配置）。请使用 HTTPS，并仅在可信网络中启用。',
         endpoint: '服务地址',
         apiKey: 'API Key',
         regenerateConfirmTitle: '重新生成 MCP API key？',
@@ -788,6 +827,7 @@ const zh = {
           device: '设备设置',
           network: '网络设置',
           update: '系统更新',
+          syslogRead: '查看远程日志',
           mcp: 'MCP 服务',
           tailscale: 'Tailscale',
           ai: 'AI 助手',
@@ -802,8 +842,10 @@ const zh = {
             '可启用 SSH（同样是 root）、重启设备、把原始数据分区交给被控机，并修改 OLED、HDMI、mDNS、内存与交换设置。',
           effectNetwork: '修改 Wi-Fi、DNS 与 TLS，可能使本设备失联。',
           effectUpdate: '安装固件与应用更新包。',
+          effectSyslogRead:
+            '查看最近和已保存的消息，其中可能包含敏感信息。只有管理员可以更改接收设置。',
           effectMcp:
-            '下发设备级 API Key，可在 Web 会话之外控制键鼠并获取截图；撤销此权限后，已复制的 Key 仍有效，除非重新生成（移除权限时会询问是否重新生成）。',
+            '设备级 API Key 可在 Web 会话之外控制键鼠并获取截图。若已启用 MCP 日志访问，即使没有 syslog.read 权限也能读取远程日志。撤销权限后，已复制的 Key 仍有效，除非重新生成（移除权限时会询问是否重新生成）。',
           effectTailscale: '把本设备加入 VPN 组网。',
           effectAi: '通过不受其他权限限制的本地接口操作设备，因此相当于完整的设备控制权。',
           fullControlWarning: '下列权限等同于完整的设备控制权：',

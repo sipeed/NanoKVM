@@ -62,6 +62,36 @@ turn:
     turnCred: example_cred    # The credential/password required for authorization to the TURN server
 ```
 
+## Remote Syslog
+
+This optional Go module is off by default. In **Settings → Remote Syslog**, admins
+select one private IPv4 address on Wi-Fi, Ethernet, or USB (RNDIS or NCM) and a UDP port.
+Settings are stored in `/etc/kvm/remote-syslog.json`.
+Send one RFC 3164 or RFC 5424 message per datagram, up to 4096 bytes.
+**A blank sender list accepts any IPv4 sender that can reach the port.**
+Use a trusted network. UDP syslog is unencrypted and unauthenticated.
+
+- Grant **Read Remote Syslog** (`syslog.read`) in **Settings → Account**.
+  Open **Remote Syslog** from the toolbar or the landing page. **Load earlier messages**
+  adds up to 100 saved entries. **Archive** searches saved messages.
+- RAM holds the latest 128 messages. Optional SD card storage batches
+  writes every two hours or 256 KiB, sooner for critical messages or a clean shutdown.
+  Power loss can erase the pending batch. The archive in `/etc/kvm/remote-syslog/`
+  keeps up to 14 days, 16 MiB, or 32 files. Turning off saving leaves it readable.
+- With MCP sharing enabled, any MCP key holder can read logs via `cube_syslog_tail`.
+  Set `archive: true` for saved messages. Filter by `source` or `contains` and pass
+  `nextCursor` back as `cursor` until absent. `incomplete: true` flags unreadable data.
+
+### Direct delivery over USB (RNDIS or NCM)
+
+On a separate USB subnet, assign NanoKVM `10.0.0.10/24` and the host `10.0.0.20/24`.
+In **Settings → Remote Syslog**, listen on `10.0.0.10:5514` and allow `10.0.0.20`.
+Forward UDP syslog to `10.0.0.10:5514`. On Linux, test with util-linux.
+
+```sh
+logger --udp --server 10.0.0.10 --port 5514 "USB syslog test"
+```
+
 ## Web Users
 
 NanoKVM uses two device-wide roles:
@@ -78,18 +108,18 @@ carries its group, its risk, and the grants it implies:
 | target machine | `power`, `medium.attach` |
 | media library (this device) | `library.read`, `library.write` |
 | this device | `terminal`, `device`, `network`, `update` |
-| services | `mcp`, `tailscale`, `ai` |
+| services | `mcp`, `tailscale`, `ai`, `syslog.read` |
 
 Implied grants are declared once, in the catalog, and the server resolves them before answering any
 request: `console.control` implies `console.view`, both `medium.attach` and `library.write` imply
-`library.read`, and every grant whose controls live in the console menu — `power`, `device`,
+`library.read`, and every grant available only in the console menu — `power`, `device`,
 `network`, `update`, `mcp`, `tailscale` and `ai` — implies `console.view` too, because no page
 outside the console renders them. Consequences worth knowing:
 
 - An account can hold no console access at all. The web app then lands on a page that offers the
-  sections the account may use (the media library, the terminal) instead of a console it cannot
-  open. `library.read` is all that media access needs, because the other two media grants imply it,
-  and only `terminal` and the media grants can stand on their own pages in the first place.
+  sections the account may use (the media library, the terminal, or remote syslog).
+  `library.read` is all that media access needs, because the other two media grants imply it.
+  `syslog.read` grants access to recent and saved messages. Receiver settings are admin-only.
 - The media grants split along the trust boundary. `medium.attach` mounts or ejects a medium on the
   target machine and writes into the shared partition the target reads; `library.write` changes what
   the library keeps (uploads, deletes, the files inside an image); `library.read` lists and downloads.
@@ -108,7 +138,8 @@ names them before the grants are saved:
 
 - `terminal` is a root shell (the same one SSH gives) and can run saved and autostart scripts.
 - `mcp` hands out a device-wide API key that drives the keyboard, mouse and screenshots from
-  outside the web session. The key is shared, so a copy keeps working after an account loses this
+  outside the web session. With MCP log sharing enabled, the key can read remote syslog
+  without `syslog.read`. A copy keeps working after an account loses this
   grant. Whenever a change takes the grant away (revoked, demoted, disabled or deleted), the account
   editor warns and offers to regenerate the key, checked by default; regenerating disconnects every
   MCP client until it is given the new key, and an administrator who keeps the key accepts that a

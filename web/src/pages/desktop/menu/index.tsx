@@ -13,6 +13,7 @@ import {
 } from '@/jotai/settings.ts';
 import { useMenuBounds } from '@/hooks/useMenuBounds.ts';
 import { useMenuVisibility } from '@/hooks/useMenuVisibility.ts';
+import { useSyslogEnabled } from '@/hooks/useSyslogEnabled.ts';
 
 import { KeyboardLedStatus } from '../keyboard-led-status';
 import { Fullscreen } from './fullscreen';
@@ -25,6 +26,7 @@ import { Screen } from './screen';
 import { Script } from './script';
 import { Settings } from './settings';
 import { Storage } from './storage';
+import { Syslog } from './syslog';
 import { Terminal } from './terminal';
 import { Wol } from './wol';
 
@@ -38,6 +40,8 @@ export const Menu = () => {
   const canTerminal = hasPermission('terminal');
   const canAi = hasPermission('ai');
   const canPower = hasPermission('power');
+
+  const syslogEnabled = useSyslogEnabled();
 
   const menuDisabledItems = useAtomValue(menuDisabledItemsAtom);
   const menuCloseSignal = useAtomValue(menuCloseSignalAtom);
@@ -69,6 +73,8 @@ export const Menu = () => {
     return !menuDisabledItems.includes(item);
   }
 
+  const showSyslog = syslogEnabled && isEnabled('syslog');
+
   return (
     <Draggable
       nodeRef={nodeRef}
@@ -97,6 +103,7 @@ export const Menu = () => {
           <div
             className={clsx(
               'relative h-[36px] items-center rounded bg-neutral-800/80 pl-1 pr-2 transition-all duration-300',
+              showSyslog && 'max-sm:max-w-[calc(100vw-8px)] max-sm:[&>.ant-divider]:mx-0.5',
               isMenuExpanded ? 'flex' : 'hidden',
               isMenuHidden ? '-translate-y-[110%] opacity-80' : 'translate-y-0 opacity-100'
             )}
@@ -126,9 +133,11 @@ export const Menu = () => {
             {canLibrary && isEnabled('storage') && <Storage />}
             {canTerminal && isEnabled('terminal') && <Terminal />}
             {canTerminal && isEnabled('script') && <Script />}
+            {showSyslog && <Syslog />}
             {canPower && isEnabled('wol') && <Wol />}
 
-            {((canPower && isEnabled('wol')) ||
+            {(showSyslog ||
+              (canPower && isEnabled('wol')) ||
               (canLibrary && isEnabled('storage')) ||
               (canTerminal && ['script', 'terminal'].some(isEnabled))) && (
               <Divider type="vertical" />

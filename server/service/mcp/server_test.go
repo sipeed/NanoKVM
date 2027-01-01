@@ -92,7 +92,7 @@ func TestMCPInitializeAndToolsList(t *testing.T) {
 	control := controlmode.NewManager(filepath.Join(t.TempDir(), "mode"), controlmode.ModeMCP)
 	handler := newMCPHandler(control, &inputcontrol.Coordinator{}, newRemoteWithHID(hid), fakeSnapshotter{snapshot: Snapshot{
 		OK: true, Width: 800, Height: 600, JPEG: []byte{0xff, 0xd8, 0xff},
-	}})
+	}}, nil)
 
 	request := func(method string, body string, sessionID string) *httptest.ResponseRecorder {
 		recorder := httptest.NewRecorder()
@@ -132,6 +132,9 @@ func TestMCPInitializeAndToolsList(t *testing.T) {
 		if !strings.Contains(tools.Body.String(), `"name":"`+name+`"`) {
 			t.Fatalf("tools/list missing %s: %s", name, tools.Body.String())
 		}
+	}
+	if strings.Contains(tools.Body.String(), "cube_syslog_tail") {
+		t.Fatal("remote syslog exposed by default")
 	}
 	for _, name := range []string{"type_text", "press_keys", "move_mouse", "click_mouse", "scroll_mouse", "screenshot"} {
 		if strings.Contains(tools.Body.String(), `"name":"`+name+`"`) {
@@ -196,7 +199,7 @@ func TestMCPInitializeAndToolsList(t *testing.T) {
 
 func TestMCPHandlerRejectsCrossOriginBrowserRequests(t *testing.T) {
 	control := controlmode.NewManager(filepath.Join(t.TempDir(), "mode"), controlmode.ModeMCP)
-	handler := http.NewCrossOriginProtection().Handler(newMCPHandler(control, &inputcontrol.Coordinator{}, newRemoteWithHID(&recordingHID{}), nil))
+	handler := http.NewCrossOriginProtection().Handler(newMCPHandler(control, &inputcontrol.Coordinator{}, newRemoteWithHID(&recordingHID{}), nil, nil))
 
 	request := func(origin string) *httptest.ResponseRecorder {
 		recorder := httptest.NewRecorder()
@@ -216,7 +219,7 @@ func TestMCPHandlerRejectsCrossOriginBrowserRequests(t *testing.T) {
 
 func TestMCPHandlerRejectsOversizedRequestBody(t *testing.T) {
 	control := controlmode.NewManager(filepath.Join(t.TempDir(), "mode"), controlmode.ModeMCP)
-	handler := newMCPHandler(control, &inputcontrol.Coordinator{}, newRemoteWithHID(&recordingHID{}), nil)
+	handler := newMCPHandler(control, &inputcontrol.Coordinator{}, newRemoteWithHID(&recordingHID{}), nil, nil)
 	recorder := httptest.NewRecorder()
 	req := httptest.NewRequest(
 		http.MethodPost,
