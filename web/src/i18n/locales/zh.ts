@@ -467,7 +467,7 @@ const zh = {
         service: '远程控制 MCP',
         serviceDesc: '允许可信的 MCP 客户端控制键盘、鼠标并获取屏幕截图',
         securityWarning:
-          '任何持有此 API key 的人都可以控制远程主机并查看屏幕，请使用 HTTPS，并仅在可信网络中启用。',
+          '任何持有此 API 密钥的人都可以控制远程主机、查看其屏幕并读取远程系统日志记录（如已配置）。请使用 HTTPS，并仅在可信网络中启用。',
         endpoint: '服务地址',
         apiKey: 'API Key',
         regenerateConfirmTitle: '重新生成 MCP API key？',

@@ -490,7 +490,7 @@ const en = {
         serviceDesc:
           'Allow trusted MCP clients to control the keyboard and mouse and capture screenshots',
         securityWarning:
-          'Anyone with this API key can control the remote host and view its screen. Use HTTPS and enable it only on trusted networks.',
+          'Anyone with this API key can control the remote host, view its screen, and read remote syslog records (if configured). Use HTTPS and enable it only on trusted networks.',
         endpoint: 'Endpoint',
         apiKey: 'API Key',
         regenerateConfirmTitle: 'Regenerate MCP API key?',

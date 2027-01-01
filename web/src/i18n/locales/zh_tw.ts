@@ -468,7 +468,7 @@ const zh_tw = {
         service: 'MCP 遠端控制',
         serviceDesc: '允許受信任的 MCP 用戶端控制鍵盤、滑鼠並擷取螢幕截圖',
         securityWarning:
-          '任何持有此 API Key 的人都可以控制遠端主機並查看螢幕。請使用 HTTPS，且只在受信任的網路中啟用。',
+          '任何持有此 API 金鑰的人都可以控制遠端主機、查看其螢幕並讀取遠端系統日誌記錄（如已設定）。請使用 HTTPS，且只在受信任的網路中啟用。',
         endpoint: '服務位址',
         apiKey: 'API Key',
         regenerateConfirmTitle: '重新產生 MCP API Key？',
