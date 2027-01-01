@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"maps"
 	"net"
 	"net/netip"
 	"strconv"
@@ -30,6 +31,8 @@ type Record struct {
 }
 
 type Receiver struct {
+	addr        netip.AddrPort
+	conn        *net.UDPConn
 	cancel      context.CancelFunc
 	done        chan struct{}
 	sources     map[netip.Addr]bool
@@ -47,24 +50,9 @@ func Start(cfg config.RemoteSyslog) (*Receiver, error) {
 	if !cfg.Enabled {
 		return nil, nil
 	}
-	addr, err := netip.ParseAddrPort(cfg.Listen)
-	if err != nil || !localIPv4(addr.Addr()) || addr.Port() == 0 {
-		return nil, errors.New("remoteSyslog.listen requires a local private IPv4 address and UDP port")
-	}
-	if len(cfg.Sources) == 0 {
-		return nil, errors.New("remoteSyslog.sources requires at least one IPv4 address")
-	}
-	sources := make(map[netip.Addr]bool, len(cfg.Sources))
-	for _, raw := range cfg.Sources {
-		ip, err := netip.ParseAddr(raw)
-		if err != nil || !localIPv4(ip) {
-			return nil, errors.New("remoteSyslog.sources requires private IPv4 addresses")
-		}
-		sources[ip] = true
-	}
-
-	if !cfg.Persist && !cfg.ExposeToMCP {
-		return nil, errors.New("remoteSyslog requires persist or exposeToMCP")
+	addr, sources, err := validate(cfg)
+	if err != nil {
+		return nil, err
 	}
 	conn, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(addr))
 	if err != nil {
@@ -73,18 +61,56 @@ func Start(cfg config.RemoteSyslog) (*Receiver, error) {
 		}
 		log.Printf("remote syslog waiting for local address %s", addr.Addr())
 	}
+	return start(cfg, addr, conn, sources), nil
+}
+
+func validate(cfg config.RemoteSyslog) (netip.AddrPort, map[netip.Addr]bool, error) {
+	addr, err := netip.ParseAddrPort(cfg.Listen)
+	if err != nil || !localIPv4(addr.Addr()) || addr.Port() == 0 {
+		return addr, nil, errors.New("remoteSyslog.listen requires a local private IPv4 address and UDP port")
+	}
+	if len(cfg.Sources) == 0 {
+		return addr, nil, errors.New("remoteSyslog.sources requires at least one IPv4 address")
+	}
+	sources := make(map[netip.Addr]bool, len(cfg.Sources))
+	for _, raw := range cfg.Sources {
+		ip, err := netip.ParseAddr(raw)
+		if err != nil || !localIPv4(ip) {
+			return addr, nil, errors.New("remoteSyslog.sources requires private IPv4 addresses")
+		}
+		sources[ip] = true
+	}
+	return addr, sources, nil
+}
+
+func start(cfg config.RemoteSyslog, addr netip.AddrPort, conn *net.UDPConn, sources map[netip.Addr]bool) *Receiver {
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Receiver{
-		sources:     sources,
-		exposeToMCP: cfg.ExposeToMCP,
-		cancel:      cancel,
-		done:        make(chan struct{}),
-	}
-	if cfg.Persist {
-		r.archive = &archive{dir: "/etc/kvm/remote-syslog"}
-	}
+	r := &Receiver{addr: addr, cancel: cancel, done: make(chan struct{})}
+	r.configure(cfg, sources)
 	go r.run(ctx, addr, conn)
-	return r, nil
+	return r
+}
+
+// Keep the socket open when changing storage or visibility. Forget previous
+// senders' messages whenever the allowlist changes.
+func (r *Receiver) configure(cfg config.RemoteSyslog, sources map[netip.Addr]bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !maps.Equal(r.sources, sources) {
+		r.history = [historySize]Record{}
+		r.next = 0
+	}
+	r.sources = sources
+	r.exposeToMCP = cfg.ExposeToMCP
+	if cfg.Persist && r.archive == nil {
+		r.archive = &archive{dir: "/etc/kvm/remote-syslog"}
+	} else if !cfg.Persist && r.archive != nil {
+		r.archive.flush(time.Now())
+		r.archive = nil
+	}
+	if r.conn != nil {
+		r.conn.SetReadDeadline(time.Now())
+	}
 }
 
 func localIPv4(a netip.Addr) bool {
@@ -119,18 +145,30 @@ func (r *Receiver) run(ctx context.Context, addr netip.AddrPort, conn *net.UDPCo
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
-	if r.archive != nil {
-		defer func() { r.archive.flush(time.Now()) }()
-	}
+	r.mu.Lock()
+	r.conn = conn
+	r.mu.Unlock()
+	defer func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.conn = nil
+		if r.archive != nil {
+			r.archive.flush(time.Now())
+		}
+	}()
 	var buf [maxDatagram + 1]byte
 	for ctx.Err() == nil {
+		r.mu.Lock()
+		var deadline time.Time
 		if a := r.archive; a != nil {
 			now := time.Now()
 			if !now.Before(a.deadline) {
 				a.flush(now)
 			}
-			conn.SetReadDeadline(a.deadline)
+			deadline = a.deadline
 		}
+		conn.SetReadDeadline(deadline)
+		r.mu.Unlock()
 		n, from, err := conn.ReadFromUDPAddrPort(buf[:])
 		if err != nil {
 			if ctx.Err() != nil {
@@ -147,6 +185,8 @@ func (r *Receiver) run(ctx context.Context, addr netip.AddrPort, conn *net.UDPCo
 }
 
 func (r *Receiver) receive(from netip.Addr, p []byte, now time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if !r.sources[from] || len(p) > maxDatagram {
 		return
 	}
@@ -159,12 +199,8 @@ func (r *Receiver) receive(from netip.Addr, p []byte, now time.Time) {
 		Source:   from.String(),
 		Message:  message,
 	}
-	if r.exposeToMCP {
-		r.mu.Lock()
-		r.history[r.next] = rec
-		r.next = (r.next + 1) % historySize
-		r.mu.Unlock()
-	}
+	r.history[r.next] = rec
+	r.next = (r.next + 1) % historySize
 	if r.archive != nil {
 		r.archive.add(rec, pri%8 <= 2)
 	}
@@ -176,15 +212,23 @@ type Tail func() []Record
 // MCPTail gives the MCP server read-only access to live records when enabled.
 // It cannot read persisted data or change the receiver configuration.
 func (r *Receiver) MCPTail() Tail {
-	if r == nil || !r.exposeToMCP {
+	if r == nil {
 		return nil
 	}
-	return r.recent
-}
-
-func (r *Receiver) recent() []Record {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if !r.exposeToMCP {
+		return nil
+	}
+	return func() []Record { return r.recent(true) }
+}
+
+func (r *Receiver) recent(forMCP bool) []Record {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if forMCP && !r.exposeToMCP {
+		return nil
+	}
 	records := make([]Record, 0, historySize)
 	for i := range historySize {
 		rec := r.history[(r.next+historySize-1-i)%historySize]

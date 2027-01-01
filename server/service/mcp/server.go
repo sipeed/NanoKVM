@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"NanoKVM-Server/service/controlmode"
@@ -91,8 +92,25 @@ type toolExecutor struct {
 	coordinator *inputcontrol.Coordinator
 }
 
-func NewMCPHandler(control *controlmode.Manager, snapshotter Snapshotter, tail syslog.Tail) http.Handler {
-	return newMCPHandler(control, inputcontrol.GetCoordinator(), NewRemote(), snapshotter, tail)
+func NewMCPHandler(control *controlmode.Manager, snapshotter Snapshotter, logs *syslog.Service) http.Handler {
+	coordinator, remote := inputcontrol.GetCoordinator(), NewRemote()
+	return withSyslog(logs, func(tail syslog.Tail) http.Handler {
+		return newMCPHandler(control, coordinator, remote, snapshotter, tail)
+	})
+}
+
+// Reuse the same control coordinator and HID writer across both tool sets.
+// Requests can switch tool sets without rebuilding the server or restarting it.
+func withSyslog(logs *syslog.Service, build func(syslog.Tail) http.Handler) http.Handler {
+	basic := build(nil)
+	extended := sync.OnceValue(func() http.Handler { return build(logs.MCPRecords) })
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if logs.MCPEnabled() {
+			extended().ServeHTTP(w, r)
+			return
+		}
+		basic.ServeHTTP(w, r)
+	})
 }
 
 func newMCPHandler(control *controlmode.Manager, coordinator *inputcontrol.Coordinator, remote *Remote, snapshotter Snapshotter, tail syslog.Tail) http.Handler {

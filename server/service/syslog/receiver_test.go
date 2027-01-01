@@ -17,10 +17,6 @@ func TestDisabledAndInvalidConfiguration(t *testing.T) {
 		t.Fatal("disabled receiver should have no listener or MCP access")
 	}
 	r.Close()
-	if r, err := Start(config.RemoteSyslog{Enabled: true, Listen: "127.0.0.1:5514", Sources: []string{"10.0.0.1"}}); err == nil {
-		r.Close()
-		t.Fatal("listener started with no output configured")
-	}
 	for _, cfg := range []config.RemoteSyslog{
 		{Listen: "0.0.0.0:514", Sources: []string{"10.0.0.1"}},
 		{Listen: "127.0.0.1:0", Sources: []string{"10.0.0.1"}},
@@ -96,19 +92,19 @@ func TestSourceFilterAndBoundedHistory(t *testing.T) {
 	for _, p := range []string{"", "plain text", "<>", "<192>bad", "<x>bad", "<1234>bad", "<3>\r\n", "<5>\x00", "<0>" + strings.Repeat("x", maxDatagram)} {
 		r.receive(a, []byte(p), now)
 	}
-	if got := r.recent(); len(got) != 0 {
+	if got := r.recent(false); len(got) != 0 {
 		t.Fatalf("unexpected records: %+v", got)
 	}
 	for i := range historySize {
 		r.receive(a, []byte(fmt.Sprintf("<191>%d", i)), now)
 	}
 	r.receive(b, []byte("<0>last"), now)
-	got := r.recent()
+	got := r.recent(false)
 	if len(got) != historySize || got[0].Source != b.String() || got[historySize-1].Message != "<191>1" {
 		t.Fatalf("bad ring order or sender: %+v", got)
 	}
 	got[0].Message = "changed"
-	if r.recent()[0].Message != "<0>last" {
+	if r.recent(false)[0].Message != "<0>last" {
 		t.Fatal("a caller modified receiver history")
 	}
 }

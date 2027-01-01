@@ -16,7 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func mcpRouter(r *gin.Engine, control *controlmode.Manager, picoclawService *picoclaw.Service, tail syslog.Tail) {
+func mcpRouter(r *gin.Engine, control *controlmode.Manager, picoclawService *picoclaw.Service, logs *syslog.Service) {
 	service := mcpservice.NewServiceWithPreempt(
 		control,
 		picoclawService.PreemptControlLeasesForMCP,
@@ -36,7 +36,7 @@ func mcpRouter(r *gin.Engine, control *controlmode.Manager, picoclawService *pic
 	management.POST("/config", service.SetConfig)
 	management.POST("/key/regenerate", service.RegenerateAPIKey)
 
-	handler := mcpservice.NewMCPHandler(control, kvmcapture.New(), tail)
+	handler := mcpservice.NewMCPHandler(control, kvmcapture.New(), logs)
 	handler = http.NewCrossOriginProtection().Handler(handler)
 	r.Any("/api/mcp", mcpservice.APIKeyMiddleware(control), gin.WrapH(handler))
 }

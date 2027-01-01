@@ -34,10 +34,10 @@ func main() {
 	logs := initialize()
 	defer dispose(logs)
 
-	run(logs.MCPTail())
+	run(logs)
 }
 
-func initialize() *syslog.Receiver {
+func initialize() *syslog.Service {
 	if err := config.EnsurePicoclawInternalToken(); err != nil {
 		log.Fatalf("failed to initialize picoclaw internal token: %v", err)
 	}
@@ -67,10 +67,7 @@ func initialize() *syslog.Receiver {
 	// is stale.
 	diskfs.CleanupStale()
 
-	logs, err := syslog.Start(config.GetInstance().RemoteSyslog)
-	if err != nil {
-		log.Printf("remote syslog disabled: %v", err)
-	}
+	logs := syslog.NewService(config.GetInstance().RemoteSyslog)
 
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
@@ -84,7 +81,7 @@ func initialize() *syslog.Receiver {
 	return logs
 }
 
-func run(tail syslog.Tail) {
+func run(logs *syslog.Service) {
 	conf := config.GetInstance()
 
 	gin.SetMode(gin.ReleaseMode)
@@ -94,7 +91,7 @@ func run(tail syslog.Tail) {
 		r.Use(cors.AllowAll())
 	}
 
-	router.Init(r, tail)
+	router.Init(r, logs)
 
 	httpAddr := utils.ListenAddr(conf.Host, strconv.Itoa(conf.Port.Http))
 	loopbackHTTPAddr := utils.ListenAddr("127.0.0.1", strconv.Itoa(conf.Port.Http))
@@ -146,7 +143,7 @@ func run(tail syslog.Tail) {
 	}
 }
 
-func dispose(logs *syslog.Receiver) {
+func dispose(logs *syslog.Service) {
 	logs.Close()
 	diskfs.CleanupStale()
 	common.GetKvmVision().Close()

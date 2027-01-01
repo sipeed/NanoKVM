@@ -20,8 +20,8 @@ func TestArchiveBatchesAndUrgentFlush(t *testing.T) {
 	r := &Receiver{sources: map[netip.Addr]bool{addr: true}, archive: a}
 	a.flush(now)
 	r.receive(addr, []byte("<13>normal\nrecord"), now)
-	if len(r.recent()) != 0 {
-		t.Fatal("archive-only setup should not retain an MCP history")
+	if len(r.recent(false)) != 1 || r.MCPTail() != nil {
+		t.Fatal("admin history must be independent of MCP exposure")
 	}
 	if a.current != "" || !a.deadline.Equal(now.Add(flushInterval)) {
 		t.Fatal("normal message should remain in memory")

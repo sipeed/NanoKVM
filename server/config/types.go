@@ -63,9 +63,9 @@ type Hardware struct {
 }
 
 type RemoteSyslog struct {
-	Enabled     bool     `yaml:"enabled"`
-	Listen      string   `yaml:"listen"`
-	Sources     []string `yaml:"sources"`
-	Persist     bool     `yaml:"persist"`
-	ExposeToMCP bool     `yaml:"exposeToMCP"`
+	Enabled     bool     `yaml:"enabled" json:"enabled"`
+	Listen      string   `yaml:"listen" json:"listen"`
+	Sources     []string `yaml:"sources" json:"sources"`
+	Persist     bool     `yaml:"persist" json:"persist"`
+	ExposeToMCP bool     `yaml:"exposeToMCP" json:"exposeToMCP"`
 }

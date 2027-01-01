@@ -17,9 +17,9 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-func Init(r *gin.Engine, tail syslog.Tail) {
+func Init(r *gin.Engine, logs *syslog.Service) {
 	web(r)
-	server(r, tail)
+	server(r, logs)
 	log.Debugf("router init done")
 }
 
@@ -36,7 +36,7 @@ func web(r *gin.Engine) {
 	r.Use(static.Serve("/", static.LocalFile(webPath, true)))
 }
 
-func server(r *gin.Engine, tail syslog.Tail) {
+func server(r *gin.Engine, logs *syslog.Service) {
 	control := controlmode.GetManager()
 	picoclawService := picoclaw.NewService(control)
 
@@ -50,7 +50,8 @@ func server(r *gin.Engine, tail syslog.Tail) {
 	networkRouter(r)
 	hidRouter(r)
 	controlRouter(r, control, picoclawService)
-	mcpRouter(r, control, picoclawService, tail)
+	mcpRouter(r, control, picoclawService, logs)
+	syslogRouter(r, logs)
 	picoclawRouter(r, picoclawService)
 	wsRouter(r)
 	downloadRouter(r)
