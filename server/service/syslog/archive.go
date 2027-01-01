@@ -15,6 +15,7 @@ import (
 )
 
 const (
+	archiveDir    = "/etc/kvm/remote-syslog"
 	flushInterval = 5 * time.Minute
 	minInterval   = 5 * time.Second
 	maxBatch      = 256 << 10

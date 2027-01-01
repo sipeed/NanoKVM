@@ -1,13 +1,18 @@
 package syslog
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net"
 	"net/http"
 	"net/netip"
 	"slices"
+	"strconv"
 	"sync"
+	"sync/atomic"
+	"time"
+	"unicode/utf8"
 
 	"NanoKVM-Server/config"
 	"NanoKVM-Server/proto"
@@ -23,6 +28,8 @@ type Service struct {
 	receiver *Receiver
 	save     func(config.RemoteSyslog) error
 	closed   bool
+	reading  atomic.Bool
+	readPage func(context.Context, string, Query) (Page, error)
 }
 
 func NewService(cfg config.RemoteSyslog) *Service {
@@ -30,7 +37,7 @@ func NewService(cfg config.RemoteSyslog) *Service {
 	if err != nil {
 		log.Printf("remote syslog disabled: %v", err)
 	}
-	return &Service{cfg: cfg, receiver: receiver, save: func(next config.RemoteSyslog) error {
+	return &Service{cfg: cfg, receiver: receiver, readPage: readArchive, save: func(next config.RemoteSyslog) error {
 		return config.Update(func(conf *config.Config) { conf.RemoteSyslog = next })
 	}}
 }
@@ -154,5 +161,66 @@ func (s *Service) SetConfig(c *gin.Context) {
 func (s *Service) GetLogs(c *gin.Context) {
 	var rsp proto.Response
 	c.Header("Cache-Control", "no-store")
-	rsp.OkRspWithData(c, gin.H{"records": s.records(false)})
+	switch c.Query("archive") {
+	case "", "false":
+		if c.Query("cursor") != "" {
+			rsp.ErrRsp(c, -1, "cursor requires archive mode")
+			return
+		}
+		rsp.OkRspWithData(c, Page{Records: s.records(false)})
+	case "true":
+		n, err := strconv.Atoi(c.DefaultQuery("limit", "50"))
+		if err != nil {
+			rsp.ErrRsp(c, -1, "invalid limit")
+			return
+		}
+		q := Query{Cursor: c.Query("cursor"), Source: c.Query("source"), Contains: c.Query("contains"), Limit: n}
+		page, err := s.saved(c.Request.Context(), q, false)
+		if err != nil {
+			rsp.ErrRsp(c, -1, err.Error())
+			return
+		}
+		rsp.OkRspWithData(c, page)
+	default:
+		rsp.ErrRsp(c, -1, "invalid archive mode")
+	}
+}
+
+// MCPArchive uses the same grant as the live tool. Storage can be switched
+// off without making previously saved batches inaccessible.
+func (s *Service) MCPArchive(ctx context.Context, q Query) (Page, error) {
+	return s.saved(ctx, q, true)
+}
+
+func (s *Service) saved(ctx context.Context, q Query, forMCP bool) (Page, error) {
+	if q.Limit < 1 || q.Limit > 50 || len(q.Cursor) > 128 || len(q.Source) > 15 ||
+		!utf8.ValidString(q.Contains) || utf8.RuneCountInString(q.Contains) > 80 {
+		return Page{}, errors.New("invalid archive query")
+	}
+	// Neither the receiver nor settings changes wait for SD card I/O.
+	allowed := func() bool {
+		s.mu.RLock()
+		defer s.mu.RUnlock()
+		return s.receiver != nil && (!forMCP || s.cfg.ExposeToMCP)
+	}
+	if !allowed() {
+		return Page{}, errors.New("archive access disabled")
+	}
+	if !s.reading.CompareAndSwap(false, true) {
+		return Page{}, errors.New("archive busy, retry shortly")
+	}
+	defer s.reading.Store(false)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	page, err := s.readPage(ctx, archiveDir, q)
+	if errors.Is(err, ErrInvalidCursor) {
+		return Page{}, ErrInvalidCursor
+	}
+	if err != nil || ctx.Err() != nil {
+		return Page{}, errors.New("could not read saved messages")
+	}
+	if !allowed() {
+		return Page{}, errors.New("archive access disabled")
+	}
+	return page, nil
 }

@@ -103,7 +103,7 @@ func (r *Receiver) configure(cfg config.RemoteSyslog, sources map[netip.Addr]boo
 	r.sources = sources
 	r.exposeToMCP = cfg.ExposeToMCP
 	if cfg.Persist && r.archive == nil {
-		r.archive = &archive{dir: "/etc/kvm/remote-syslog"}
+		r.archive = &archive{dir: archiveDir}
 	} else if !cfg.Persist && r.archive != nil {
 		r.archive.flush(time.Now())
 		r.archive = nil
