@@ -425,8 +425,33 @@ const zh_tw = {
       okBtn: '確認',
       cancelBtn: '取消'
     },
+    syslog: {
+      title: '遠端日誌',
+      description: '以本機時間顯示最近 128 則訊息，最新的在前。',
+      filter: '依傳送端或訊息內容篩選',
+      refresh: '重新整理',
+      empty: '尚無訊息，請檢查設定中的遠端日誌組態。',
+      noMatches: '沒有符合的訊息。',
+      failed: '無法載入最近的訊息。'
+    },
     settings: {
       title: '設定',
+      syslog: {
+        title: '遠端日誌',
+        enabled: '透過 UDP 接收系統日誌',
+        security: '請僅在可信任的網路上使用。UDP 訊息未加密，傳送端位址可能遭偽造。',
+        listen: 'NanoKVM IPv4 位址和 UDP 連接埠',
+        sources: '允許的傳送端 IPv4 位址',
+        persist: '將日誌儲存至 SD 卡',
+        persistDesc: '壓縮日誌最多保留 14 天，總大小不超過 16 MiB。',
+        exposeToMCP: '允許 MCP 讀取最近的日誌',
+        exposeToMCPDesc: '啟用 MCP 後，任何持有其 API 金鑰的人都能讀取最近的日誌。',
+        save: '儲存',
+        invalidListen: '請輸入本機 IPv4 位址及 1 至 65535 之間的連接埠。',
+        invalidSources: '請輸入至少一個私有 IPv4 位址，多個位址請以逗號或換行分隔。',
+        loadFailed: '無法載入遠端日誌設定。',
+        saveFailed: '無法儲存設定，請檢查位址和連接埠。'
+      },
       mcp: {
         title: 'MCP 服務',
         service: 'MCP 遠端控制',

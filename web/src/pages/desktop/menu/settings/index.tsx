@@ -7,6 +7,7 @@ import {
   BadgeInfoIcon,
   BotIcon,
   CircleArrowUpIcon,
+  LogsIcon,
   NetworkIcon,
   PaletteIcon,
   SettingsIcon,
@@ -29,13 +30,14 @@ import { Appearance } from './appearance';
 import { Device } from './device';
 import { MCP } from './mcp';
 import { Network } from './network';
+import { SyslogSettings } from './syslog';
 import { Tailscale } from './tailscale';
 import { TerminalSessions } from './terminal';
 import { Update } from './update';
 
 export const Settings = () => {
   const { t } = useTranslation();
-  const { hasPermission } = useAuth();
+  const { account, hasPermission } = useAuth();
   const canDevice = hasPermission('device');
   const canNetwork = hasPermission('network');
   const canUpdate = hasPermission('update');
@@ -60,6 +62,9 @@ export const Settings = () => {
       : []),
     ...(canNetwork
       ? [{ id: 'network', icon: <NetworkIcon size={16} />, component: <Network /> }]
+      : []),
+    ...(account.role === 'admin'
+      ? [{ id: 'syslog', icon: <LogsIcon size={16} />, component: <SyslogSettings /> }]
       : []),
     ...(canMcp ? [{ id: 'mcp', icon: <BotIcon size={16} />, component: <MCP /> }] : []),
     ...(canTerminal

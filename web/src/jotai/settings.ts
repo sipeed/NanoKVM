@@ -17,3 +17,6 @@ export const menuDisplayModeAtom = atom<string>('auto');
 
 // show the remote keyboard lock-status indicator beside the menu bar
 export const keyboardLedStatusVisibleAtom = atom(true);
+
+// Read from the device, independently of the user's toolbar preferences.
+export const syslogEnabledAtom = atom<boolean>();

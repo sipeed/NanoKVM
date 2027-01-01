@@ -424,8 +424,33 @@ const zh = {
       okBtn: '确认',
       cancelBtn: '取消'
     },
+    syslog: {
+      title: '远程日志',
+      description: '以本地时间显示最近 128 条消息，最新的在前。',
+      filter: '按发送方或消息内容筛选',
+      refresh: '刷新',
+      empty: '暂无消息，请检查设置中的远程日志配置。',
+      noMatches: '没有匹配的消息。',
+      failed: '无法加载最近的消息。'
+    },
     settings: {
       title: '设置',
+      syslog: {
+        title: '远程日志',
+        enabled: '通过 UDP 接收系统日志',
+        security: '请仅在可信网络中使用。UDP 消息未加密，发送方地址可能被伪造。',
+        listen: 'NanoKVM IPv4 地址和 UDP 端口',
+        sources: '允许的发送方 IPv4 地址',
+        persist: '将日志保存到 SD 卡',
+        persistDesc: '压缩日志最多保留 14 天，总大小不超过 16 MiB。',
+        exposeToMCP: '允许 MCP 读取最近的日志',
+        exposeToMCPDesc: '启用 MCP 后，持有其 API 密钥的用户可读取最近的日志。',
+        save: '保存',
+        invalidListen: '请输入本地 IPv4 地址及 1 至 65535 之间的端口号。',
+        invalidSources: '请输入至少一个私有 IPv4 地址，多个地址请用逗号或换行分隔。',
+        loadFailed: '无法加载远程日志设置。',
+        saveFailed: '无法保存设置，请检查地址和端口。'
+      },
       mcp: {
         title: 'MCP 服务',
         service: '远程控制 MCP',

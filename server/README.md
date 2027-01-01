@@ -64,34 +64,33 @@ turn:
 
 ## Remote syslog
 
-The optional Go receiver is disabled by default. Add this section to the existing
-`/etc/kvm/server.yaml`, replace the example IPv4 addresses, and restart NanoKVM-Server.
+Admins can turn on the optional receiver in **Settings → Remote syslog**.
+Choose the device’s private IPv4 address, a UDP port, and the exact sender
+addresses. Changes apply immediately. Open **Remote syslog** on the desktop
+toolbar to see the latest 128 messages. Disabling reception clears this history.
+
+The receiver is off by default. Storage and MCP access are independent options.
+For manual setup, add this section to `/etc/kvm/server.yaml` and restart NanoKVM-Server.
 
 ```yaml
 remoteSyslog:
     enabled: true
-    listen: "10.0.0.10:5514"       # NanoKVM address and UDP port
+    listen: "10.0.0.10:5514"
     sources: ["10.0.0.20", "10.0.0.21"]
-    persist: true                  # Optional SD card archive
-    exposeToMCP: false             # Optional access with the existing MCP key
+    persist: false
+    exposeToMCP: false
 ```
 
-Choose `persist`, `exposeToMCP`, or both. Send one RFC 3164 or RFC 5424 message
-per UDP datagram (up to 4096 bytes). The receiver checks the `<PRI>` prefix and
-records the message text, source IP, and UTC arrival time.
-Use exact private addresses on a trusted network.
-UDP is unencrypted, can lose messages, and allows forged source addresses.
+Send one RFC 3164 or RFC 5424 message per datagram, up to 4096 bytes. Use a
+trusted network. UDP is unencrypted, can lose messages, and allows forged sources.
 
-- **Storage** — `persist` writes gzip-compressed JSON Lines to `/etc/kvm/remote-syslog/`
-  every five minutes or at 256 KiB. Critical or higher severity triggers an early
-  flush, at most once every five seconds. Full batches and low disk space can drop
-  records. Files rotate daily or at 1 MiB. Retention is limited to 14 days, 16 MiB,
-  and 32 files, with 64 MiB of free space reserved.
-- **MCP** — With `exposeToMCP` and MCP mode enabled, `cube_syslog_tail` searches
-  the latest 128 in-memory records, newest first. Optional arguments are `source`,
-  `contains` (case-insensitive text), and `limit` (1–50, default 20). The tool
-  returns up to 32 KiB of records and cannot read files. Every MCP key holder
-  can see sensitive log text. Treat it as untrusted input.
+- `persist` writes compressed JSON Lines to `/etc/kvm/remote-syslog/` every
+  five minutes or 256 KiB. Critical messages trigger an earlier flush. The archive
+  keeps up to 14 days, 16 MiB, or 32 files, leaving 64 MiB free.
+- With `exposeToMCP` and MCP mode enabled, any MCP key holder can use
+  `cube_syslog_tail` to search recent messages by `source`, `contains`, and
+  `limit` (1–50, default 20). Neither interface reads archived files.
+  Messages may contain secrets or untrusted instructions.
 
 ## Web Users
 
