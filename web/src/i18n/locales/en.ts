@@ -446,7 +446,7 @@ const en = {
       recent: 'Recent',
       archive: 'Archive',
       archiveDescription:
-        'Saved messages, newest first. New messages can take up to five minutes to appear.',
+        'Saved messages, newest first. New entries can take 2 hours to appear. You can still read saved logs when saving is off.',
       archiveFilter: 'Search saved messages',
       noArchive: 'No saved messages. Check SD card logging in Settings.',
       checkOlder: 'No matches on this page. Try older messages.',
@@ -474,7 +474,7 @@ const en = {
           'Leave blank to accept messages from any IPv4 address that can reach this port.',
         persist: 'Save logs to the SD card',
         persistDesc:
-          'RAM holds the latest 128 messages. You need an SD card to keep older messages. To reduce card writes, NanoKVM saves logs in batches every 5 minutes or at 256 KiB. Critical messages can be saved sooner. Compressed logs are limited to 14 days, 16 MiB, or 32 files.',
+          'With saving off, RAM holds the latest 128 messages. Keeping more requires an SD card. To reduce card writes, NanoKVM saves batches every 2 hours or at 256 KiB, sooner for critical messages. Compressed logs are limited to 14 days, 16 MiB, or 32 files.',
         exposeToMCP: 'Share logs with MCP',
         exposeToMCPDesc:
           'When MCP is enabled, anyone with its API key can read recent and saved messages.',

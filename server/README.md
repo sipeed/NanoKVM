@@ -90,9 +90,16 @@ remoteSyslog:
 Send one RFC 3164 or RFC 5424 message per datagram, up to 4096 bytes. Use a
 trusted network. UDP is unencrypted, can lose messages, and allows forged sources.
 
-- `persist` writes compressed JSON Lines to `/etc/kvm/remote-syslog/` every
-  five minutes or 256 KiB. Critical messages trigger an earlier flush. The archive
-  keeps up to 14 days, 16 MiB, or 32 files, leaving 64 MiB free.
+- With `persist` off, the latest 128 messages stay in RAM. Previously saved
+  logs remain readable. The Cube and PCIe models use the microSD card for
+  the operating system even when log storage is off.
+- With `persist` on, NanoKVM writes compressed JSON Lines to
+  `/etc/kvm/remote-syslog/` every two hours or 256 KiB to reduce SD card
+  writes. Critical messages and a clean shutdown trigger an earlier flush.
+  A power loss can erase the pending batch. If storage is unavailable, the
+  receiver retries once a minute. When the batch is full, new messages
+  appear only in RAM until writes resume. The archive keeps up to 14 days,
+  16 MiB, or 32 files, leaving 64 MiB free.
 - With `exposeToMCP` and MCP mode enabled, any MCP key holder can read recent
   and saved messages. Logs may contain secrets or untrusted instructions.
 

@@ -16,7 +16,8 @@ import (
 
 const (
 	archiveDir    = "/etc/kvm/remote-syslog"
-	flushInterval = 5 * time.Minute
+	flushInterval = 2 * time.Hour
+	retryInterval = time.Minute
 	minInterval   = 5 * time.Second
 	maxBatch      = 256 << 10
 	maxSegment    = 1 << 20
@@ -41,7 +42,7 @@ func (a *archive) add(rec Record, urgent bool) {
 	if a.pending.Len() < maxBatch {
 		_ = json.NewEncoder(&a.pending).Encode(rec)
 	}
-	if urgent || a.pending.Len() >= maxBatch {
+	if !a.failed && (urgent || a.pending.Len() >= maxBatch) {
 		// Coalesce repeated urgent messages and bound write frequency even
 		// if a host floods the socket. A full buffer drops excess records.
 		a.deadline = a.last.Add(minInterval)
@@ -56,12 +57,15 @@ func (a *archive) flush(now time.Time) {
 		z, _ := gzip.NewWriterLevel(&out, gzip.BestSpeed)
 		_, _ = z.Write(a.pending.Bytes())
 		_ = z.Close()
-		a.pending.Reset()
 	}
 	// Apply retention even if all senders have gone quiet.
 	err := a.append(now.UTC(), out.Bytes())
-	if err != nil && !a.failed {
-		log.Printf("remote syslog archive: %v", err)
+	if err != nil {
+		// Keep one bounded batch and avoid retrying on each arriving packet.
+		a.deadline = now.Add(retryInterval)
+		if !a.failed {
+			log.Printf("remote syslog archive: %v", err)
+		}
 	}
 	a.failed = err != nil
 }
@@ -100,7 +104,13 @@ func (a *archive) append(now time.Time, data []byte) error {
 		return err
 	}
 	defer f.Close()
-	if _, err = f.Write(data); err == nil {
+	n, err := f.Write(data)
+	if n == len(data) {
+		// Once a complete member is visible, replaying it after a sync
+		// failure could duplicate every record in the batch.
+		a.pending.Reset()
+	}
+	if err == nil {
 		err = f.Sync()
 	}
 	if err != nil {

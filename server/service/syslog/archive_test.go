@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"NanoKVM-Server/config"
 )
 
 func TestArchiveBatchesAndUrgentFlush(t *testing.T) {
@@ -23,8 +25,8 @@ func TestArchiveBatchesAndUrgentFlush(t *testing.T) {
 	if len(r.recent(false)) != 1 || r.MCPTail() != nil {
 		t.Fatal("admin history must be independent of MCP exposure")
 	}
-	if a.current != "" || !a.deadline.Equal(now.Add(flushInterval)) {
-		t.Fatal("normal message should remain in memory")
+	if a.current != "" || !a.deadline.Equal(now.Add(2*time.Hour)) {
+		t.Fatal("normal message should wait for the two-hour flush")
 	}
 	r.receive(addr, []byte("<34>critical"), now)
 	if a.deadline.After(now) {
@@ -71,6 +73,39 @@ func TestArchiveBatchesAndUrgentFlush(t *testing.T) {
 	a.flush(now.Add(retention))
 	if _, err := os.Stat(filepath.Join(a.dir, name)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("expired archive still exists: %v", err)
+	}
+}
+
+func TestArchiveUnavailableAndRecovery(t *testing.T) {
+	now := time.Now().UTC()
+	parent := filepath.Join(t.TempDir(), "storage")
+	a := &archive{dir: filepath.Join(parent, "logs")}
+	addr := netip.MustParseAddr("10.0.0.1")
+	r := &Receiver{sources: map[netip.Addr]bool{addr: true}, archive: a, exposeToMCP: true}
+	r.receive(addr, []byte("<13>before"), now)
+	a.flush(now)
+	if !a.failed || a.pending.Len() == 0 || !a.deadline.Equal(now.Add(retryInterval)) {
+		t.Fatal("failed write should retain the batch for a delayed retry")
+	}
+	r.receive(addr, []byte("<2>during"), now)
+	if len(r.recent(false)) != 2 || len(r.recent(true)) != 2 || !a.deadline.Equal(now.Add(retryInterval)) {
+		t.Fatal("unavailable storage disrupted live reads or caused an early retry")
+	}
+	if err := os.Mkdir(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
+	a.flush(a.deadline)
+	if a.failed || a.pending.Len() != 0 || !a.deadline.Equal(now.Add(retryInterval+2*time.Hour)) {
+		t.Fatal("normal batching did not resume")
+	}
+	r.configure(config.RemoteSyslog{Enabled: true, ExposeToMCP: true}, r.sources)
+	r.receive(addr, []byte("<13>RAM only"), now)
+	if r.archive != nil || len(r.recent(false)) != 3 || len(r.recent(true)) != 3 {
+		t.Fatal("switching off persistence should preserve live records")
+	}
+	got := archivePages(t, a.dir, Query{Limit: 10})
+	if len(got) != 2 || got[0] != "<2>during" || got[1] != "<13>before" {
+		t.Fatalf("unexpected saved records after recovery: %v", got)
 	}
 }
 
