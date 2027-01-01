@@ -69,8 +69,10 @@ func validate(cfg config.RemoteSyslog) (netip.AddrPort, map[netip.Addr]bool, err
 	if err != nil || !localIPv4(addr.Addr()) || addr.Port() == 0 {
 		return addr, nil, errors.New("remoteSyslog.listen requires a local private IPv4 address and UDP port")
 	}
-	if len(cfg.Sources) == 0 {
-		return addr, nil, errors.New("remoteSyslog.sources requires at least one IPv4 address")
+	// An explicit empty list permits every sender. Reject missing or null
+	// settings so an incomplete update cannot silently remove a restriction.
+	if cfg.Sources == nil {
+		return addr, nil, errors.New("remoteSyslog.sources is required (use [] to accept any IPv4 sender)")
 	}
 	sources := make(map[netip.Addr]bool, len(cfg.Sources))
 	for _, raw := range cfg.Sources {
@@ -187,7 +189,7 @@ func (r *Receiver) run(ctx context.Context, addr netip.AddrPort, conn *net.UDPCo
 func (r *Receiver) receive(from netip.Addr, p []byte, now time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !r.sources[from] || len(p) > maxDatagram {
+	if len(p) > maxDatagram || (len(r.sources) > 0 && !r.sources[from]) {
 		return
 	}
 	pri, message, ok := Parse(p)

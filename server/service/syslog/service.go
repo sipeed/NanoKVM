@@ -143,7 +143,7 @@ func (s *Service) SetConfig(c *gin.Context) {
 		Persist     bool     `json:"persist"`
 		ExposeToMCP bool     `json:"exposeToMCP"`
 	}
-	if c.ContentType() != gin.MIMEJSON || c.ShouldBindJSON(&req) != nil {
+	if c.ContentType() != gin.MIMEJSON || c.ShouldBindJSON(&req) != nil || (*req.Enabled && req.Sources == nil) {
 		rsp.ErrRsp(c, -1, "invalid arguments")
 		return
 	}

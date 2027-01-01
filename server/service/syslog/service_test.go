@@ -154,4 +154,30 @@ func TestSettingsAPI(t *testing.T) {
 	if strings.Index(data, "second") < 0 || strings.Index(data, "first") < strings.Index(data, "second") {
 		t.Fatal("wrong live history order")
 	}
+
+	// Only an explicitly empty list opens the receiver to every sender.
+	listen := s.cfg.Listen
+	for _, suffix := range []string{`}`, `,"sources":null}`, `,"sources":[""]}`} {
+		request(s.SetConfig, `{"enabled":true,"listen":"`+listen+`"`+suffix, false)
+	}
+	unlisted := netip.MustParseAddr("192.0.2.10")
+	s.receiver.receive(unlisted, []byte("<13>blocked"), time.Now())
+	if len(s.records(false)) != 2 {
+		t.Fatal("invalid update removed the sender filter")
+	}
+	open := `{"enabled":true,"listen":"` + listen + `","sources":[]}`
+	request(s.SetConfig, open, true)
+	request(s.SetConfig, `{"enabled":true,"listen":"`+listen+`"}`, false)
+	if !strings.Contains(request(s.GetConfig, "", true), `"sources":[]`) {
+		t.Fatal("empty sender list did not round-trip")
+	}
+	s.receiver.receive(unlisted, []byte("<13>accepted"), time.Now())
+	if records := s.records(false); len(records) != 1 || records[0].Source != unlisted.String() {
+		t.Fatal("blank sender list did not accept an arbitrary IPv4 source")
+	}
+	request(s.SetConfig, string(body), true)
+	s.receiver.receive(unlisted, []byte("<13>blocked"), time.Now())
+	if len(s.records(false)) != 0 {
+		t.Fatal("sender restriction was not restored")
+	}
 }
