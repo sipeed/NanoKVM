@@ -448,7 +448,8 @@ const en = {
       archiveDescription:
         'Saved messages, newest first. New entries can take 2 hours to appear. You can still read saved logs when saving is off.',
       archiveFilter: 'Search saved messages',
-      noArchive: 'No saved messages. Check SD card logging in Settings.',
+      noArchive: 'No saved messages.',
+      unavailable: 'Remote syslog is unavailable.',
       checkOlder: 'No matches on this page. Try older messages.',
       incomplete: 'Some saved messages could not be read.',
       end: 'No earlier saved messages.',
@@ -456,7 +457,7 @@ const en = {
       description: 'Newest first. Times are local. Earlier messages come from saved logs.',
       filter: 'Filter by sender or message',
       refresh: 'Refresh',
-      empty: 'No messages yet. Check Remote syslog in Settings.',
+      empty: 'No messages yet.',
       noMatches: 'No matching messages.',
       failed: 'Could not load messages.'
     },
@@ -852,6 +853,7 @@ const en = {
           device: 'Device settings',
           network: 'Network settings',
           update: 'System update',
+          syslogRead: 'Read remote syslog',
           mcp: 'MCP service',
           tailscale: 'Tailscale',
           ai: 'AI assistant',
@@ -870,8 +872,10 @@ const en = {
             'Enables SSH (also root), reboots the device, hands the raw data partition to the target machine, and changes the OLED, HDMI, mDNS, memory and swap settings.',
           effectNetwork: 'Changes Wi-Fi, DNS and TLS, which can take this device off the network.',
           effectUpdate: 'Installs firmware and application packages.',
+          effectSyslogRead:
+            'Shows recent and saved messages, which may contain sensitive data. Only administrators can change receiver settings.',
           effectMcp:
-            'Issues a device-wide API key that drives the keyboard, mouse and screenshots outside the web session; a copied key keeps working after this grant is revoked unless the key is regenerated, which is offered when the grant is removed.',
+            'A device-wide API key can control the keyboard and mouse, take screenshots, and, if configured, read remote logs without syslog.read. It works outside the web session. Copied keys remain valid after revocation until you regenerate the key. You’ll be prompted when you remove this grant.',
           effectTailscale: 'Joins this device to a VPN mesh.',
           effectAi:
             'Drives the device through a local interface that the other grants do not restrict, so this is effectively full device control.',

@@ -432,7 +432,8 @@ const zh_tw = {
       archiveDescription:
         '已儲存的訊息依時間由新到舊排列。新訊息可能需要 2 小時才會顯示。關閉儲存後，仍可檢視已儲存的日誌。',
       archiveFilter: '搜尋已儲存的訊息',
-      noArchive: '尚無已儲存的訊息，請在設定中檢查是否已啟用 SD 卡日誌。',
+      noArchive: '尚無已儲存的訊息。',
+      unavailable: '遠端日誌目前無法使用。',
       checkOlder: '此頁沒有符合的訊息，請查看更早的訊息。',
       incomplete: '無法讀取部分已儲存的訊息。',
       end: '沒有更早的已儲存訊息。',
@@ -440,7 +441,7 @@ const zh_tw = {
       description: '依時間由新到舊排列，以本機時間顯示。更早的訊息來自已儲存的日誌。',
       filter: '依傳送端或訊息內容篩選',
       refresh: '重新整理',
-      empty: '尚無訊息，請檢查設定中的遠端日誌組態。',
+      empty: '尚無訊息。',
       noMatches: '沒有符合的訊息。',
       failed: '無法載入訊息。'
     },
@@ -828,6 +829,7 @@ const zh_tw = {
           device: '裝置設定',
           network: '網路設定',
           update: '系統更新',
+          syslogRead: '檢視遠端日誌',
           mcp: 'MCP 服務',
           tailscale: 'Tailscale',
           ai: 'AI 助手',
@@ -843,8 +845,10 @@ const zh_tw = {
             '可啟用 SSH（同樣是 root）、重新啟動裝置、把原始資料分割區交給被控機，並修改 OLED、HDMI、mDNS、記憶體與置換空間設定。',
           effectNetwork: '修改 Wi-Fi、DNS 與 TLS，可能使本裝置離線。',
           effectUpdate: '安裝韌體與應用程式更新包。',
+          effectSyslogRead:
+            '檢視最近和已儲存的訊息，其中可能包含敏感資訊。只有管理員可以變更接收設定。',
           effectMcp:
-            '下發裝置級 API Key，可在 Web 工作階段之外控制鍵鼠並取得截圖；撤銷此權限後，已複製的 Key 仍有效，除非重新產生（移除權限時會詢問是否重新產生）。',
+            '裝置級 API Key 可在 Web 工作階段之外控制鍵鼠並取得截圖。若已啟用 MCP 日誌存取，即使沒有 syslog.read 權限也能讀取遠端日誌。撤銷權限後，已複製的 Key 仍有效，除非重新產生（移除權限時會詢問是否重新產生）。',
           effectTailscale: '把本裝置加入 VPN 網路。',
           effectAi: '透過不受其他權限限制的本機介面操作裝置，因此相當於完整的裝置控制權。',
           fullControlWarning: '下列權限等同於完整的裝置控制權：',

@@ -17,6 +17,7 @@ func TestClosureResolvesImpliedGrants(t *testing.T) {
 		{[]Permission{PermMediumAttach}, []Permission{PermMediumAttach, PermLibraryRead}},
 		{[]Permission{PermLibraryWrite}, []Permission{PermLibraryRead, PermLibraryWrite}},
 		{[]Permission{PermTerminal}, []Permission{PermTerminal}},
+		{[]Permission{PermSyslogRead}, []Permission{PermSyslogRead}},
 		{[]Permission{"future.grant", PermMcp}, []Permission{PermConsoleView, PermMcp, "future.grant"}},
 	}
 	for _, tc := range cases {

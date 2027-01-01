@@ -9,11 +9,11 @@ import (
 )
 
 func syslogRouter(r *gin.Engine, service *syslog.Service) {
-	admin := r.Group("/api/syslog").Use(
-		middleware.CheckToken(),
-		middleware.RequireRole(authn.RoleAdmin),
-	)
-	admin.GET("/config", service.GetConfig)
-	admin.POST("/config", service.SetConfig)
-	admin.GET("/logs", service.GetLogs)
+	api := r.Group("/api/syslog", middleware.CheckToken())
+	admin := middleware.RequireRole(authn.RoleAdmin)
+	read := middleware.RequirePermission(authn.PermSyslogRead)
+	api.GET("/config", admin, service.GetConfig)
+	api.POST("/config", admin, service.SetConfig)
+	api.GET("/status", read, service.GetStatus)
+	api.GET("/logs", read, service.GetLogs)
 }

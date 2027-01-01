@@ -75,16 +75,16 @@ NanoKVM 使用两种设备级角色：
 | 被控机 | `power`、`medium.attach` |
 | 介质库（本设备） | `library.read`、`library.write` |
 | 本设备 | `terminal`、`device`、`network`、`update` |
-| 服务 | `mcp`、`tailscale`、`ai` |
+| 服务 | `mcp`、`tailscale`、`ai`、`syslog.read` |
 
 蕴含关系只在权限目录里声明一次，并由服务端在应答任何请求前解析：`console.control` 蕴含
-`console.view`，`medium.attach` 与 `library.write` 都蕴含 `library.read`；而控制项位于控制台菜单里的
+`console.view`，`medium.attach` 与 `library.write` 都蕴含 `library.read`；而仅能通过控制台菜单使用的
 权限——`power`、`device`、`network`、`update`、`mcp`、`tailscale`、`ai`——同样蕴含 `console.view`，
 因为控制台之外没有任何页面渲染它们。由此得到几个行为：
 
 - 账户可以完全没有控制台权限。此时 Web 界面会落到一个提示页，列出该账户可用的页面
-  （介质库、终端），而不是打开一个它无权访问的控制台。媒体功能只需要 `library.read`，
-  因为另外两项媒体权限都蕴含它；也只有 `terminal` 与媒体权限能拥有控制台之外的独立页面。
+  （介质库、终端、远程系统日志），而不是打开一个它无权访问的控制台。媒体功能只需要 `library.read`，
+  因为另外两项媒体权限都蕴含它。`syslog.read` 可读取最近及已保存的日志。
 - 媒体权限按信任边界拆分：`medium.attach` 在被控机上挂载/弹出介质，并写入被控机可读的共享分区；
   `library.write` 修改库内容（上传、删除、镜像内的文件）；`library.read` 负责列表与下载。
   文件相关接口用同一路径同时服务镜像与共享分区，因此路由同时接受这两项权限之一，
@@ -98,7 +98,8 @@ NanoKVM 使用两种设备级角色：
 专用于它们，账户编辑器会做标记并在保存前按名称列出：
 
 - `terminal`：即 root shell（与 SSH 相同），并可运行已保存的脚本和开机自启脚本。
-- `mcp`：会下发设备级 API Key，可在 Web 会话之外控制键鼠并获取截图。Key 为共用，账户失去该权限后已复制的
+- `mcp`：会下发设备级 API Key，可在 Web 会话之外控制键鼠并获取截图。开启日志共享后，
+  持有该 Key 即可读取远程系统日志，无需 `syslog.read` 权限。Key 为共用，账户失去该权限后已复制的
   Key 仍然有效。任何会让账户失去该权限的操作（撤销、降级、禁用或删除），账户编辑器都会警告并提供「重新生成
   Key」选项（默认勾选）；重新生成会断开所有 MCP 客户端直到换用新 Key，管理员选择保留则自行承担副本仍有效的风险。
   API 通过 `rotateMcpKey` 传递该选择（更新时放在请求体，删除时放在查询参数），不带它就不会轮换。

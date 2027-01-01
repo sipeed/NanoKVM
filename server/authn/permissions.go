@@ -33,9 +33,10 @@ const (
 	PermUpdate   Permission = "update"
 
 	// Service grants.
-	PermMcp       Permission = "mcp"
-	PermTailscale Permission = "tailscale"
-	PermAi        Permission = "ai"
+	PermMcp        Permission = "mcp"
+	PermTailscale  Permission = "tailscale"
+	PermAi         Permission = "ai"
+	PermSyslogRead Permission = "syslog.read"
 )
 
 // Group names the party a grant reaches. The account editor renders one section
@@ -80,10 +81,9 @@ type Descriptor struct {
 
 // Implied grants are declared once here instead of as unions at every call
 // site: control without the picture is meaningless, nothing can be attached or
-// changed in the library without being allowed to see it first, and the grants
-// whose controls live in the console menu imply the console, because no page
-// outside it renders them and a grant nothing can use is a promise the app
-// cannot keep. Terminal and the media grants stand on their own pages.
+// changed in the library without being allowed to see it first, and grants
+// available only in the console menu imply the console. Terminal, media and
+// remote syslog can also be opened without a console.
 var permissionCatalog = []Descriptor{
 	{Permission: PermConsoleView, Group: GroupConsole, Risk: RiskInfo},
 	{
@@ -148,6 +148,7 @@ var permissionCatalog = []Descriptor{
 		Risk:       RiskWarn,
 		Implies:    []Permission{PermConsoleView},
 	},
+	{Permission: PermSyslogRead, Group: GroupServices, Risk: RiskInfo},
 }
 
 // Grants of earlier releases, kept so an account file written by one of them

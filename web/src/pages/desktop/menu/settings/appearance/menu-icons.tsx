@@ -20,7 +20,7 @@ import { Robot } from '@/components/icons/robot.tsx';
 
 export const MenuIcons = () => {
   const { t } = useTranslation();
-  const { account, hasPermission } = useAuth();
+  const { hasPermission } = useAuth();
 
   const [menuDisabledItems, setMenuDisabledItems] = useAtom(menuDisabledItemsAtom);
 
@@ -39,7 +39,7 @@ export const MenuIcons = () => {
     },
     { key: 'terminal', icon: <TerminalSquareIcon size={16} />, permission: 'terminal' },
     { key: 'script', icon: <FileJsonIcon size={16} />, permission: 'terminal' },
-    ...(account.role === 'admin' ? [{ key: 'syslog', icon: <LogsIcon size={16} /> }] : []),
+    { key: 'syslog', icon: <LogsIcon size={16} />, permission: 'syslog.read' },
     { key: 'wol', icon: <NetworkIcon size={16} />, permission: 'power' },
     { key: 'picoclaw', icon: <Robot size={16} />, permission: 'ai' },
     { key: 'power', icon: <PowerIcon size={16} />, permission: 'power' },

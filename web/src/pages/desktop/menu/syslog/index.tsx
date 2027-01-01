@@ -8,34 +8,40 @@ import { getSyslogLogs, type SyslogPage, type SyslogRecord } from '@/api/syslog.
 import { keyboardLockAtom } from '@/jotai/keyboard.ts';
 import { submenuOpenCountAtom } from '@/jotai/settings.ts';
 
-export const Syslog = () => {
+export const Syslog = ({ standalone = false }: { standalone?: boolean }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const setKeyboardLock = useSetAtom(keyboardLockAtom);
   const setSubmenuOpenCount = useSetAtom(submenuOpenCountAtom);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || standalone) return;
     setKeyboardLock({ source: 'syslog-modal', locked: true });
     setSubmenuOpenCount((count) => count + 1);
     return () => {
       setKeyboardLock({ source: 'syslog-modal', locked: false });
       setSubmenuOpenCount((count) => Math.max(0, count - 1));
     };
-  }, [open, setKeyboardLock, setSubmenuOpenCount]);
+  }, [open, standalone, setKeyboardLock, setSubmenuOpenCount]);
 
   return (
     <>
-      <Tooltip title={t('syslog.title')} placement="bottom" mouseEnterDelay={0.6}>
-        <button
-          type="button"
-          aria-label={t('syslog.title')}
-          className="nanokvm-button-base flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded text-neutral-300 hover:bg-neutral-700/80 hover:text-white"
-          onClick={() => setOpen(true)}
-        >
-          <LogsIcon size={18} />
-        </button>
-      </Tooltip>
+      {standalone ? (
+        <Button block icon={<LogsIcon size={16} />} onClick={() => setOpen(true)}>
+          {t('syslog.title')}
+        </Button>
+      ) : (
+        <Tooltip title={t('syslog.title')} placement="bottom" mouseEnterDelay={0.6}>
+          <button
+            type="button"
+            aria-label={t('syslog.title')}
+            className="nanokvm-button-base flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded text-neutral-300 hover:bg-neutral-700/80 hover:text-white"
+            onClick={() => setOpen(true)}
+          >
+            <LogsIcon size={18} />
+          </button>
+        </Tooltip>
+      )}
 
       <Modal
         open={open}

@@ -16,6 +16,7 @@ const PERMISSION_KEYS: Record<Permission, string> = {
   device: 'device',
   network: 'network',
   update: 'update',
+  'syslog.read': 'syslogRead',
   mcp: 'mcp',
   tailscale: 'tailscale',
   ai: 'ai'

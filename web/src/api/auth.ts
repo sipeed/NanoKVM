@@ -13,6 +13,7 @@ export type Permission =
   | 'device'
   | 'network'
   | 'update'
+  | 'syslog.read'
   | 'mcp'
   | 'tailscale'
   | 'ai';

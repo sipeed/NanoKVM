@@ -64,62 +64,38 @@ turn:
 
 ## Remote syslog
 
-Admins can turn on the optional receiver in **Settings → Remote syslog**.
-Choose the device’s private IPv4 address and a UDP port. List the sender
-addresses to restrict reception. **Leaving the field blank accepts any IPv4
-sender that can reach the port** (`sources: []` in YAML). Changes apply immediately.
+This optional Go module is off by default. In **Settings → Remote syslog**, admins
+select one private IPv4 address on Wi-Fi, Ethernet, or USB (RNDIS or NCM) and a UDP port.
+Send one RFC 3164 or RFC 5424 message per datagram, up to 4096 bytes.
+**A blank sender list accepts any IPv4 sender that can reach the port.**
+Use a trusted network. UDP syslog is unencrypted and unauthenticated.
 
-Open **Remote syslog** on the toolbar. **Recent** starts with the latest 128
-messages. **Load earlier messages** appends up to 100 older saved entries at
-a time. Choose **Archive** to search saved messages directly. Show or hide
-the icon under **Settings → Appearance → Submenu Icons**. Disabling reception
-clears the in-memory history.
+- Grant **Read remote syslog** (`syslog.read`) in **Settings → Account**.
+  Open **Remote syslog** from the toolbar or the landing page. **Load earlier messages**
+  adds up to 100 saved entries. **Archive** searches saved messages.
+- RAM holds the latest 128 messages. Optional SD card storage batches
+  writes every two hours or 256 KiB, sooner for critical messages or a clean shutdown.
+  Power loss can erase the pending batch. The archive in `/etc/kvm/remote-syslog/`
+  keeps up to 14 days, 16 MiB, or 32 files. Turning off saving leaves it readable.
+- With MCP sharing enabled, any MCP key holder can read logs via `cube_syslog_tail`.
+  Set `archive: true` for saved messages. Filter by `source` or `contains` and pass
+  `nextCursor` back as `cursor` until absent. `incomplete: true` flags unreadable data.
 
-The receiver is off by default. Storage and MCP access are independent options.
-For manual setup, add this section to `/etc/kvm/server.yaml` and restart NanoKVM-Server.
+### Direct delivery over USB (RNDIS or NCM)
+
+On a separate USB subnet, assign NanoKVM `10.0.0.10/24` and the host `10.0.0.20/24`.
+Configure the receiver in Settings or add this to `/etc/kvm/server.yaml` and restart NanoKVM-Server.
 
 ```yaml
 remoteSyslog:
     enabled: true
     listen: "10.0.0.10:5514"
-    sources: ["10.0.0.20", "10.0.0.21"]
+    sources: ["10.0.0.20"]
     persist: false
     exposeToMCP: false
 ```
 
-Send one RFC 3164 or RFC 5424 message per datagram, up to 4096 bytes. Use a
-trusted network. UDP is unencrypted, can lose messages, and allows forged sources.
-
-- With `persist` off, the latest 128 messages stay in RAM. Previously saved
-  logs remain readable. The Cube and PCIe models use the microSD card for
-  the operating system even when log storage is off.
-- With `persist` on, NanoKVM writes compressed JSON Lines to
-  `/etc/kvm/remote-syslog/` every two hours or 256 KiB to reduce SD card
-  writes. Critical messages and a clean shutdown trigger an earlier flush.
-  A power loss can erase the pending batch. If storage is unavailable, the
-  receiver retries once a minute. When the batch is full, new messages
-  appear only in RAM until writes resume. The archive keeps up to 14 days,
-  16 MiB, or 32 files, leaving 64 MiB free.
-- With `exposeToMCP` and MCP mode enabled, any MCP key holder can read recent
-  and saved messages. Logs may contain secrets or untrusted instructions.
-
-`cube_syslog_tail` searches recent messages by default. Set `archive: true`
-to search saved batches. Both modes accept `source` (sender IPv4 address),
-`contains` (case-insensitive text), and `limit` (1–50, default 20).
-Archive searches read a limited amount per page. Pass `nextCursor` back as
-`cursor` with the same filters, even on empty pages, until it is absent.
-`incomplete: true` means some saved data could not be read.
-
-### Direct delivery over USB (RNDIS or NCM)
-
-Use a USB subnet that does not overlap the LAN. This example assumes NanoKVM
-has `10.0.0.10/24` and the host has `10.0.0.20/24` on the USB link.
-
-1. In **Settings → Remote syslog**, enable reception, listen on `10.0.0.10:5514`,
-   and allow `10.0.0.20`. The receiver listens on one address at a time.
-2. Set the host’s syslog forwarder to send UDP to `10.0.0.10` on port `5514`.
-
-On Linux with util-linux, send a test message from the host and check **Remote syslog** in the toolbar.
+Forward UDP syslog to `10.0.0.10:5514`. On Linux, test with util-linux.
 
 ```sh
 logger --udp --server 10.0.0.10 --port 5514 "USB syslog test"
@@ -141,18 +117,18 @@ carries its group, its risk, and the grants it implies:
 | target machine | `power`, `medium.attach` |
 | media library (this device) | `library.read`, `library.write` |
 | this device | `terminal`, `device`, `network`, `update` |
-| services | `mcp`, `tailscale`, `ai` |
+| services | `mcp`, `tailscale`, `ai`, `syslog.read` |
 
 Implied grants are declared once, in the catalog, and the server resolves them before answering any
 request: `console.control` implies `console.view`, both `medium.attach` and `library.write` imply
-`library.read`, and every grant whose controls live in the console menu — `power`, `device`,
+`library.read`, and every grant available only in the console menu — `power`, `device`,
 `network`, `update`, `mcp`, `tailscale` and `ai` — implies `console.view` too, because no page
 outside the console renders them. Consequences worth knowing:
 
 - An account can hold no console access at all. The web app then lands on a page that offers the
-  sections the account may use (the media library, the terminal) instead of a console it cannot
-  open. `library.read` is all that media access needs, because the other two media grants imply it,
-  and only `terminal` and the media grants can stand on their own pages in the first place.
+  sections the account may use (the media library, the terminal, or remote syslog).
+  `library.read` is all that media access needs, because the other two media grants imply it.
+  `syslog.read` grants access to recent and saved messages. Receiver settings are admin-only.
 - The media grants split along the trust boundary. `medium.attach` mounts or ejects a medium on the
   target machine and writes into the shared partition the target reads; `library.write` changes what
   the library keeps (uploads, deletes, the files inside an image); `library.read` lists and downloads.
@@ -171,7 +147,8 @@ names them before the grants are saved:
 
 - `terminal` is a root shell (the same one SSH gives) and can run saved and autostart scripts.
 - `mcp` hands out a device-wide API key that drives the keyboard, mouse and screenshots from
-  outside the web session. The key is shared, so a copy keeps working after an account loses this
+  outside the web session. With MCP log sharing enabled, the key can read remote syslog
+  without `syslog.read`. A copy keeps working after an account loses this
   grant. Whenever a change takes the grant away (revoked, demoted, disabled or deleted), the account
   editor warns and offers to regenerate the key, checked by default; regenerating disconnects every
   MCP client until it is given the new key, and an administrator who keeps the key accepts that a

@@ -2,19 +2,18 @@ import { useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/auth.ts';
 import { Divider } from 'antd';
 import clsx from 'clsx';
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtomValue } from 'jotai';
 import { GripVerticalIcon } from 'lucide-react';
 import Draggable, { DraggableData, DraggableEvent } from 'react-draggable';
 
-import { getSyslogConfig } from '@/api/syslog.ts';
 import {
   keyboardLedStatusVisibleAtom,
   menuCloseSignalAtom,
-  menuDisabledItemsAtom,
-  syslogEnabledAtom
+  menuDisabledItemsAtom
 } from '@/jotai/settings.ts';
 import { useMenuBounds } from '@/hooks/useMenuBounds.ts';
 import { useMenuVisibility } from '@/hooks/useMenuVisibility.ts';
+import { useSyslogEnabled } from '@/hooks/useSyslogEnabled.ts';
 
 import { KeyboardLedStatus } from '../keyboard-led-status';
 import { Fullscreen } from './fullscreen';
@@ -33,7 +32,7 @@ import { Wol } from './wol';
 
 export const Menu = () => {
   const nodeRef = useRef<HTMLDivElement | null>(null);
-  const { account, hasPermission } = useAuth();
+  const { hasPermission } = useAuth();
   // Every media grant implies reading the library, so this alone decides whether
   // the storage menu has anything to show.
   const canLibrary = hasPermission('library.read');
@@ -42,22 +41,7 @@ export const Menu = () => {
   const canAi = hasPermission('ai');
   const canPower = hasPermission('power');
 
-  const isAdmin = account.role === 'admin';
-  const [syslogEnabled, setSyslogEnabled] = useAtom(syslogEnabledAtom);
-  useEffect(() => {
-    if (!isAdmin) return;
-    let active = true;
-    getSyslogConfig()
-      .then((rsp) => {
-        // A change saved in Settings takes precedence over a slow initial request.
-        if (active && rsp.code === 0) setSyslogEnabled((saved) => saved ?? rsp.data.enabled);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-      setSyslogEnabled(undefined);
-    };
-  }, [isAdmin, setSyslogEnabled]);
+  const syslogEnabled = useSyslogEnabled();
 
   const menuDisabledItems = useAtomValue(menuDisabledItemsAtom);
   const menuCloseSignal = useAtomValue(menuCloseSignalAtom);
@@ -89,7 +73,7 @@ export const Menu = () => {
     return !menuDisabledItems.includes(item);
   }
 
-  const showSyslog = isAdmin && syslogEnabled && isEnabled('syslog');
+  const showSyslog = syslogEnabled && isEnabled('syslog');
 
   return (
     <Draggable

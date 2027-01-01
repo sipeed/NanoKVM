@@ -119,6 +119,16 @@ func (s *Service) records(forMCP bool) []Record {
 // MCPRecords rechecks access even for a request that began before revocation.
 func (s *Service) MCPRecords() []Record { return s.records(true) }
 
+// Readers need to know whether to show the viewer, not the receiver settings.
+func (s *Service) GetStatus(c *gin.Context) {
+	var rsp proto.Response
+	c.Header("Cache-Control", "no-store")
+	s.mu.RLock()
+	enabled := s.receiver != nil
+	s.mu.RUnlock()
+	rsp.OkRspWithData(c, gin.H{"enabled": enabled})
+}
+
 func (s *Service) GetConfig(c *gin.Context) {
 	var rsp proto.Response
 	c.Header("Cache-Control", "no-store")

@@ -14,6 +14,10 @@ export type SyslogRecord = {
   message: string;
 };
 
+export function getSyslogStatus() {
+  return http.get('/api/syslog/status');
+}
+
 export function getSyslogConfig() {
   return http.get('/api/syslog/config');
 }
