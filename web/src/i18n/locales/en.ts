@@ -473,7 +473,8 @@ const en = {
         sourcesDesc:
           'Leave blank to accept messages from any IPv4 address that can reach this port.',
         persist: 'Save logs to the SD card',
-        persistDesc: 'Keep compressed logs for up to 14 days or 16 MiB.',
+        persistDesc:
+          'RAM holds the latest 128 messages. You need an SD card to keep older messages. To reduce card writes, NanoKVM saves logs in batches every 5 minutes or at 256 KiB. Critical messages can be saved sooner. Compressed logs are limited to 14 days, 16 MiB, or 32 files.',
         exposeToMCP: 'Share logs with MCP',
         exposeToMCPDesc:
           'When MCP is enabled, anyone with its API key can read recent and saved messages.',

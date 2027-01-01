@@ -453,7 +453,8 @@ const zh = {
         anySource: '任意 IPv4 地址',
         sourcesDesc: '留空即可接收来自任何可访问此端口的 IPv4 地址的消息。',
         persist: '将日志保存到 SD 卡',
-        persistDesc: '压缩日志最多保留 14 天，总大小不超过 16 MiB。',
+        persistDesc:
+          '内存仅保留最近 128 条消息。保留更早的消息需要 SD 卡。为减少写入次数，NanoKVM 每 5 分钟或在日志累积到 256 KiB 时批量写入 SD 卡。严重消息可提前写入。压缩日志的保留上限为 14 天、16 MiB 或 32 个文件，以先达到的限制为准。',
         exposeToMCP: '允许 MCP 读取日志',
         exposeToMCPDesc: '启用 MCP 后，持有其 API 密钥的用户可读取最近和已保存的消息。',
         save: '保存',
