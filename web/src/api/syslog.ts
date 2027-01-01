@@ -28,14 +28,16 @@ export type SyslogPage = {
   incomplete?: boolean;
 };
 
-export function getSyslogLogs(
+export async function getSyslogLogs(
   signal: AbortSignal,
-  archive?: { cursor?: string; contains?: string }
-) {
-  return http.request({
+  archive?: { cursor?: string; contains?: string; limit?: number }
+): Promise<SyslogPage> {
+  const rsp = await http.request({
     method: 'get',
     url: '/api/syslog/logs',
     params: archive && { archive: true, limit: 50, ...archive },
     signal
   });
+  if (rsp.code !== 0) throw new Error(rsp.msg);
+  return rsp.data;
 }

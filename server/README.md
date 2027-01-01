@@ -69,10 +69,11 @@ Choose the device’s private IPv4 address and a UDP port. List the sender
 addresses to restrict reception. **Leaving the field blank accepts any IPv4
 sender that can reach the port** (`sources: []` in YAML). Changes apply immediately.
 
-Open **Remote syslog** on the toolbar. Choose **Recent** for the latest 128
-messages or **Archive** to search saved messages. Use **Settings → Appearance
-→ Submenu Icons** to show or hide the icon. Disabling reception clears the
-in-memory history.
+Open **Remote syslog** on the toolbar. **Recent** starts with the latest 128
+messages. **Load earlier messages** appends up to 100 older saved entries at
+a time. Choose **Archive** to search saved messages directly. Show or hide
+the icon under **Settings → Appearance → Submenu Icons**. Disabling reception
+clears the in-memory history.
 
 The receiver is off by default. Storage and MCP access are independent options.
 For manual setup, add this section to `/etc/kvm/server.yaml` and restart NanoKVM-Server.
