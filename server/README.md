@@ -92,6 +92,21 @@ trusted network. UDP is unencrypted, can lose messages, and allows forged source
   `limit` (1–50, default 20). Neither interface reads archived files.
   Messages may contain secrets or untrusted instructions.
 
+### Direct delivery over USB (RNDIS or NCM)
+
+Use a USB subnet that does not overlap the LAN. This example assumes NanoKVM
+has `10.0.0.10/24` and the host has `10.0.0.20/24` on the USB link.
+
+1. In **Settings → Remote syslog**, enable reception, listen on `10.0.0.10:5514`,
+   and allow `10.0.0.20`. The receiver listens on one address at a time.
+2. Set the host’s syslog forwarder to send UDP to `10.0.0.10` on port `5514`.
+
+On Linux with util-linux, send a test message from the host and check **Remote syslog** in the toolbar.
+
+```sh
+logger --udp --server 10.0.0.10 --port 5514 "USB syslog test"
+```
+
 ## Web Users
 
 NanoKVM uses two device-wide roles:
