@@ -2,7 +2,10 @@ package config
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -63,5 +66,41 @@ func TestRemoteSyslogConfig(t *testing.T) {
 	}
 	if !reflect.DeepEqual(read.RemoteSyslog, want) {
 		t.Fatalf("round-trip config = %+v", read.RemoteSyslog)
+	}
+}
+
+func TestConcurrentSettingsEdits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "server.yaml")
+	if err := os.WriteFile(path, []byte("proto: http\n"), 0640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0640); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for _, change := range []func(*Config){
+		func(c *Config) {
+			c.RemoteSyslog = RemoteSyslog{Enabled: true, Listen: "127.0.0.1:5514", Sources: []string{"127.0.0.1"}}
+		},
+		func(c *Config) { c.Proto = "https" },
+		func(c *Config) { c.Terminal.MaxSessions = 3 },
+	} {
+		wg.Go(func() {
+			if err := updateFile(path, change); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := parse(data)
+	if err != nil || !cfg.RemoteSyslog.Enabled || cfg.Proto != "https" || cfg.Terminal.MaxSessions != 3 {
+		t.Fatalf("lost settings: %s", data)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0640 {
+		t.Fatal("permissions changed")
 	}
 }
