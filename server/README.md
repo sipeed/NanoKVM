@@ -62,6 +62,37 @@ turn:
     turnCred: example_cred    # The credential/password required for authorization to the TURN server
 ```
 
+## Remote syslog
+
+The optional Go receiver is disabled by default. Add this section to the existing
+`/etc/kvm/server.yaml`, replace the example IPv4 addresses, and restart NanoKVM-Server.
+
+```yaml
+remoteSyslog:
+    enabled: true
+    listen: "10.0.0.10:5514"       # NanoKVM address and UDP port
+    sources: ["10.0.0.20", "10.0.0.21"]
+    persist: true                  # Optional SD card archive
+    exposeToMCP: false             # Optional access with the existing MCP key
+```
+
+Choose `persist`, `exposeToMCP`, or both. Send one RFC 3164 or RFC 5424 message
+per UDP datagram (up to 4096 bytes). The receiver checks the `<PRI>` prefix and
+records the message text, source IP, and UTC arrival time.
+Use exact private addresses on a trusted network.
+UDP is unencrypted, can lose messages, and allows forged source addresses.
+
+- **Storage** — `persist` writes gzip-compressed JSON Lines to `/etc/kvm/remote-syslog/`
+  every five minutes or at 256 KiB. Critical or higher severity triggers an early
+  flush, at most once every five seconds. Full batches and low disk space can drop
+  records. Files rotate daily or at 1 MiB. Retention is limited to 14 days, 16 MiB,
+  and 32 files, with 64 MiB of free space reserved.
+- **MCP** — With `exposeToMCP` and MCP mode enabled, `cube_syslog_tail` searches
+  the latest 128 in-memory records, newest first. Optional arguments are `source`,
+  `contains` (case-insensitive text), and `limit` (1–50, default 20). The tool
+  returns up to 32 KiB of records and cannot read files. Every MCP key holder
+  can see sensitive log text. Treat it as untrusted input.
+
 ## Web Users
 
 NanoKVM uses two device-wide roles:

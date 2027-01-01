@@ -11,11 +11,12 @@ import (
 	mcpservice "NanoKVM-Server/service/mcp"
 	"NanoKVM-Server/service/mcp/capture/kvm"
 	"NanoKVM-Server/service/picoclaw"
+	"NanoKVM-Server/service/syslog"
 
 	"github.com/gin-gonic/gin"
 )
 
-func mcpRouter(r *gin.Engine, control *controlmode.Manager, picoclawService *picoclaw.Service) {
+func mcpRouter(r *gin.Engine, control *controlmode.Manager, picoclawService *picoclaw.Service, tail syslog.Tail) {
 	service := mcpservice.NewServiceWithPreempt(
 		control,
 		picoclawService.PreemptControlLeasesForMCP,
@@ -35,7 +36,7 @@ func mcpRouter(r *gin.Engine, control *controlmode.Manager, picoclawService *pic
 	management.POST("/config", service.SetConfig)
 	management.POST("/key/regenerate", service.RegenerateAPIKey)
 
-	handler := mcpservice.NewMCPHandler(control, kvmcapture.New())
+	handler := mcpservice.NewMCPHandler(control, kvmcapture.New(), tail)
 	handler = http.NewCrossOriginProtection().Handler(handler)
 	r.Any("/api/mcp", mcpservice.APIKeyMiddleware(control), gin.WrapH(handler))
 }

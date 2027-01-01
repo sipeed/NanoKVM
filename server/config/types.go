@@ -13,6 +13,8 @@ type Config struct {
 	Security       Security `yaml:"security"`
 	Terminal       Terminal `yaml:"terminal"`
 
+	RemoteSyslog RemoteSyslog `yaml:"remoteSyslog,omitempty"`
+
 	Hardware Hardware `yaml:"-"`
 }
 
@@ -58,4 +60,12 @@ type Hardware struct {
 	GPIOPower    string    `yaml:"-"`
 	GPIOPowerLED string    `yaml:"-"`
 	GPIOHDDLed   string    `yaml:"-"`
+}
+
+type RemoteSyslog struct {
+	Enabled     bool     `yaml:"enabled"`
+	Listen      string   `yaml:"listen"`
+	Sources     []string `yaml:"sources"`
+	Persist     bool     `yaml:"persist"`
+	ExposeToMCP bool     `yaml:"exposeToMCP"`
 }

@@ -13,6 +13,7 @@ import (
 	"NanoKVM-Server/middleware"
 	"NanoKVM-Server/router"
 	"NanoKVM-Server/service/storage/diskfs"
+	"NanoKVM-Server/service/syslog"
 	"NanoKVM-Server/service/vm"
 	"NanoKVM-Server/service/vm/jiggler"
 	"NanoKVM-Server/utils"
@@ -30,13 +31,13 @@ func main() {
 			return
 		}
 	}
-	initialize()
-	defer dispose()
+	logs := initialize()
+	defer dispose(logs)
 
-	run()
+	run(logs.MCPTail())
 }
 
-func initialize() {
+func initialize() *syslog.Receiver {
 	if err := config.EnsurePicoclawInternalToken(); err != nil {
 		log.Fatalf("failed to initialize picoclaw internal token: %v", err)
 	}
@@ -66,18 +67,24 @@ func initialize() {
 	// is stale.
 	diskfs.CleanupStale()
 
+	logs, err := syslog.Start(config.GetInstance().RemoteSyslog)
+	if err != nil {
+		log.Printf("remote syslog disabled: %v", err)
+	}
+
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
 	go func() {
 		sig := <-sigChan
 		log.Printf("\nReceived signal: %v\n", sig)
 
-		dispose()
+		dispose(logs)
 		os.Exit(0)
 	}()
+	return logs
 }
 
-func run() {
+func run(tail syslog.Tail) {
 	conf := config.GetInstance()
 
 	gin.SetMode(gin.ReleaseMode)
@@ -87,7 +94,7 @@ func run() {
 		r.Use(cors.AllowAll())
 	}
 
-	router.Init(r)
+	router.Init(r, tail)
 
 	httpAddr := utils.ListenAddr(conf.Host, strconv.Itoa(conf.Port.Http))
 	loopbackHTTPAddr := utils.ListenAddr("127.0.0.1", strconv.Itoa(conf.Port.Http))
@@ -139,7 +146,8 @@ func run() {
 	}
 }
 
-func dispose() {
+func dispose(logs *syslog.Receiver) {
+	logs.Close()
 	diskfs.CleanupStale()
 	common.GetKvmVision().Close()
 }

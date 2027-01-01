@@ -9,6 +9,7 @@ import (
 
 	"NanoKVM-Server/service/controlmode"
 	"NanoKVM-Server/service/inputcontrol"
+	"NanoKVM-Server/service/syslog"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	protocol "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -90,17 +91,20 @@ type toolExecutor struct {
 	coordinator *inputcontrol.Coordinator
 }
 
-func NewMCPHandler(control *controlmode.Manager, snapshotter Snapshotter) http.Handler {
-	return newMCPHandler(control, inputcontrol.GetCoordinator(), NewRemote(), snapshotter)
+func NewMCPHandler(control *controlmode.Manager, snapshotter Snapshotter, tail syslog.Tail) http.Handler {
+	return newMCPHandler(control, inputcontrol.GetCoordinator(), NewRemote(), snapshotter, tail)
 }
 
-func newMCPHandler(control *controlmode.Manager, coordinator *inputcontrol.Coordinator, remote *Remote, snapshotter Snapshotter) http.Handler {
+func newMCPHandler(control *controlmode.Manager, coordinator *inputcontrol.Coordinator, remote *Remote, snapshotter Snapshotter, tail syslog.Tail) http.Handler {
 	executor := &toolExecutor{control: control, coordinator: coordinator}
 	server := protocol.NewServer(&protocol.Implementation{
 		Name:    mcpServerName,
 		Version: "v1.0.0",
 	}, nil)
 	registerTools(server, executor, remote, snapshotter)
+	if tail != nil {
+		registerSyslogTool(server, tail)
+	}
 	handler := protocol.NewStreamableHTTPHandler(
 		func(*http.Request) *protocol.Server { return server },
 		&protocol.StreamableHTTPOptions{Stateless: true, JSONResponse: true},

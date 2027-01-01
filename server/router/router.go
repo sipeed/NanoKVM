@@ -8,6 +8,7 @@ import (
 	"NanoKVM-Server/service/auth"
 	"NanoKVM-Server/service/controlmode"
 	"NanoKVM-Server/service/picoclaw"
+	"NanoKVM-Server/service/syslog"
 	"NanoKVM-Server/service/ws"
 	"NanoKVM-Server/webcache"
 
@@ -16,9 +17,9 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-func Init(r *gin.Engine) {
+func Init(r *gin.Engine, tail syslog.Tail) {
 	web(r)
-	server(r)
+	server(r, tail)
 	log.Debugf("router init done")
 }
 
@@ -35,7 +36,7 @@ func web(r *gin.Engine) {
 	r.Use(static.Serve("/", static.LocalFile(webPath, true)))
 }
 
-func server(r *gin.Engine) {
+func server(r *gin.Engine, tail syslog.Tail) {
 	control := controlmode.GetManager()
 	picoclawService := picoclaw.NewService(control)
 
@@ -49,7 +50,7 @@ func server(r *gin.Engine) {
 	networkRouter(r)
 	hidRouter(r)
 	controlRouter(r, control, picoclawService)
-	mcpRouter(r, control, picoclawService)
+	mcpRouter(r, control, picoclawService, tail)
 	picoclawRouter(r, picoclawService)
 	wsRouter(r)
 	downloadRouter(r)
