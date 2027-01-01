@@ -442,14 +442,14 @@ const en = {
       cancelBtn: 'No'
     },
     syslog: {
-      title: 'Remote syslog',
+      title: 'Remote Syslog',
       recent: 'Recent',
       archive: 'Archive',
       archiveDescription:
         'Saved messages, newest first. New entries can take 2 hours to appear. You can still read saved logs when saving is off.',
       archiveFilter: 'Search saved messages',
       noArchive: 'No saved messages.',
-      unavailable: 'Remote syslog is unavailable.',
+      unavailable: 'Remote Syslog is unavailable.',
       checkOlder: 'No matches on this page. Try older messages.',
       incomplete: 'Some saved messages could not be read.',
       end: 'No earlier saved messages.',
@@ -464,7 +464,7 @@ const en = {
     settings: {
       title: 'Settings',
       syslog: {
-        title: 'Remote syslog',
+        title: 'Remote Syslog',
         enabled: 'Receive syslog over UDP',
         security:
           'Use a trusted network. UDP messages are unencrypted and sender addresses can be forged.',
@@ -853,7 +853,7 @@ const en = {
           device: 'Device settings',
           network: 'Network settings',
           update: 'System update',
-          syslogRead: 'Read remote syslog',
+          syslogRead: 'Read Remote Syslog',
           mcp: 'MCP service',
           tailscale: 'Tailscale',
           ai: 'AI assistant',

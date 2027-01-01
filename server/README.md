@@ -62,17 +62,17 @@ turn:
     turnCred: example_cred    # The credential/password required for authorization to the TURN server
 ```
 
-## Remote syslog
+## Remote Syslog
 
-This optional Go module is off by default. In **Settings → Remote syslog**, admins
+This optional Go module is off by default. In **Settings → Remote Syslog**, admins
 select one private IPv4 address on Wi-Fi, Ethernet, or USB (RNDIS or NCM) and a UDP port.
 Settings are stored in `/etc/kvm/remote-syslog.json`.
 Send one RFC 3164 or RFC 5424 message per datagram, up to 4096 bytes.
 **A blank sender list accepts any IPv4 sender that can reach the port.**
 Use a trusted network. UDP syslog is unencrypted and unauthenticated.
 
-- Grant **Read remote syslog** (`syslog.read`) in **Settings → Account**.
-  Open **Remote syslog** from the toolbar or the landing page. **Load earlier messages**
+- Grant **Read Remote Syslog** (`syslog.read`) in **Settings → Account**.
+  Open **Remote Syslog** from the toolbar or the landing page. **Load earlier messages**
   adds up to 100 saved entries. **Archive** searches saved messages.
 - RAM holds the latest 128 messages. Optional SD card storage batches
   writes every two hours or 256 KiB, sooner for critical messages or a clean shutdown.
@@ -85,7 +85,7 @@ Use a trusted network. UDP syslog is unencrypted and unauthenticated.
 ### Direct delivery over USB (RNDIS or NCM)
 
 On a separate USB subnet, assign NanoKVM `10.0.0.10/24` and the host `10.0.0.20/24`.
-In **Settings → Remote syslog**, listen on `10.0.0.10:5514` and allow `10.0.0.20`.
+In **Settings → Remote Syslog**, listen on `10.0.0.10:5514` and allow `10.0.0.20`.
 Forward UDP syslog to `10.0.0.10:5514`. On Linux, test with util-linux.
 
 ```sh
