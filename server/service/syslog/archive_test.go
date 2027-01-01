@@ -11,8 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"NanoKVM-Server/config"
 )
 
 func TestArchiveBatchesAndUrgentFlush(t *testing.T) {
@@ -22,8 +20,8 @@ func TestArchiveBatchesAndUrgentFlush(t *testing.T) {
 	r := &Receiver{sources: map[netip.Addr]bool{addr: true}, archive: a}
 	a.flush(now)
 	r.receive(addr, []byte("<13>normal\nrecord"), now)
-	if len(r.recent(false)) != 1 || r.MCPTail() != nil {
-		t.Fatal("admin history must be independent of MCP exposure")
+	if len(r.recent(false)) != 1 || len(r.recent(true)) != 0 {
+		t.Fatal("web history must be independent of MCP exposure")
 	}
 	if a.current != "" || !a.deadline.Equal(now.Add(2*time.Hour)) {
 		t.Fatal("normal message should wait for the two-hour flush")
@@ -98,7 +96,7 @@ func TestArchiveUnavailableAndRecovery(t *testing.T) {
 	if a.failed || a.pending.Len() != 0 || !a.deadline.Equal(now.Add(retryInterval+2*time.Hour)) {
 		t.Fatal("normal batching did not resume")
 	}
-	r.configure(config.RemoteSyslog{Enabled: true, ExposeToMCP: true}, r.sources)
+	r.configure(Config{Enabled: true, ExposeToMCP: true}, r.sources)
 	r.receive(addr, []byte("<13>RAM only"), now)
 	if r.archive != nil || len(r.recent(false)) != 3 || len(r.recent(true)) != 3 {
 		t.Fatal("switching off persistence should preserve live records")

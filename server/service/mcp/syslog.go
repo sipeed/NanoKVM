@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
+	"sync"
 
 	"NanoKVM-Server/service/syslog"
 
@@ -13,8 +15,23 @@ import (
 )
 
 type syslogReader struct {
-	recent  syslog.Tail
+	recent  func() []syslog.Record
 	archive func(context.Context, syslog.Query) (syslog.Page, error)
+}
+
+// Cache both tool sets, but recheck sharing on every request.
+func withSyslog(logs *syslog.Service, build func(*syslogReader) http.Handler) http.Handler {
+	basic := build(nil)
+	extended := sync.OnceValue(func() http.Handler {
+		return build(&syslogReader{recent: logs.MCPRecords, archive: logs.MCPArchive})
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if logs.MCPEnabled() {
+			extended().ServeHTTP(w, r)
+			return
+		}
+		basic.ServeHTTP(w, r)
+	})
 }
 
 type syslogParams struct {

@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"NanoKVM-Server/config"
 	"github.com/gin-gonic/gin"
 )
 
@@ -25,18 +24,18 @@ func loopback(t *testing.T) *net.UDPConn {
 	return c
 }
 
-func localConfig(t *testing.T) config.RemoteSyslog {
+func localConfig(t *testing.T) Config {
 	c := loopback(t)
 	defer c.Close()
-	return config.RemoteSyslog{Enabled: true, Listen: c.LocalAddr().String(), Sources: []string{"127.0.0.1"}}
+	return Config{Enabled: true, Listen: c.LocalAddr().String(), Sources: []string{"127.0.0.1"}}
 }
 
 func TestLiveSettings(t *testing.T) {
 	cfg := localConfig(t)
-	s := NewService(config.RemoteSyslog{})
+	s := NewService(Config{})
 	defer s.Close()
 	var saves int
-	s.save = func(config.RemoteSyslog) error { saves++; return nil }
+	s.save = func(Config) error { saves++; return nil }
 	if err := s.apply(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +53,7 @@ func TestLiveSettings(t *testing.T) {
 	if err := s.apply(cfg); err != nil || s.receiver != first || !s.MCPEnabled() || len(s.MCPRecords()) != 1 {
 		t.Fatal("MCP toggle interrupted reception")
 	}
-	tail := first.MCPTail()
+	tail := s.MCPRecords
 	cfg.ExposeToMCP = false
 	if err := s.apply(cfg); err != nil || s.MCPEnabled() || len(tail()) != 0 || len(s.records(false)) != 1 {
 		t.Fatal("MCP revocation failed")
@@ -67,11 +66,11 @@ func TestLiveSettings(t *testing.T) {
 		t.Fatal("bind failure changed active settings")
 	}
 	busy.Close()
-	s.save = func(config.RemoteSyslog) error { return errors.New("test write failure") }
+	s.save = func(Config) error { return errors.New("test write failure") }
 	if err := s.apply(next); err == nil || s.receiver != first || len(s.records(false)) != 1 {
 		t.Fatal("save failure replaced receiver")
 	}
-	s.save = func(config.RemoteSyslog) error { return nil }
+	s.save = func(Config) error { return nil }
 	if err := s.apply(next); err != nil || s.receiver == first || len(s.records(false)) != 0 {
 		t.Fatal("failed to rebind after rollback")
 	}
@@ -85,7 +84,7 @@ func TestConcurrentChanges(t *testing.T) {
 	cfg := localConfig(t)
 	s := NewService(cfg)
 	defer s.Close()
-	s.save = func(config.RemoteSyslog) error { return nil }
+	s.save = func(Config) error { return nil }
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for range 100 {
@@ -115,9 +114,9 @@ func TestConcurrentChanges(t *testing.T) {
 }
 
 func TestSettingsAPI(t *testing.T) {
-	s := NewService(config.RemoteSyslog{})
+	s := NewService(Config{})
 	defer s.Close()
-	s.save = func(config.RemoteSyslog) error { return nil }
+	s.save = func(Config) error { return nil }
 	request := func(handler gin.HandlerFunc, body string, ok bool) string {
 		t.Helper()
 		w := httptest.NewRecorder()

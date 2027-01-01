@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"NanoKVM-Server/config"
 	"github.com/gin-gonic/gin"
 )
 
@@ -58,7 +57,7 @@ func TestArchiveReadDuringRevocation(t *testing.T) {
 	cfg.ExposeToMCP = true
 	s := NewService(cfg)
 	defer s.Close()
-	s.save = func(config.RemoteSyslog) error { return nil }
+	s.save = func(Config) error { return nil }
 	started, release := make(chan struct{}), make(chan struct{})
 	s.readPage = func(ctx context.Context, _ string, q Query) (Page, error) {
 		select {

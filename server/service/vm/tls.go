@@ -44,13 +44,33 @@ func enableTls() error {
 		return err
 	}
 
-	return config.Update(func(conf *config.Config) {
-		conf.Proto = "https"
-		conf.Cert.Crt = "/etc/kvm/server.crt"
-		conf.Cert.Key = "/etc/kvm/server.key"
-	})
+	conf, err := config.Read()
+	if err != nil {
+		return err
+	}
+
+	conf.Proto = "https"
+	conf.Cert.Crt = "/etc/kvm/server.crt"
+	conf.Cert.Key = "/etc/kvm/server.key"
+
+	if err := config.Write(conf); err != nil {
+		return err
+	}
+
+	return nil
 }
 
 func disableTls() error {
-	return config.Update(func(conf *config.Config) { conf.Proto = "http" })
+	conf, err := config.Read()
+	if err != nil {
+		return err
+	}
+
+	conf.Proto = "http"
+
+	if err := config.Write(conf); err != nil {
+		return err
+	}
+
+	return nil
 }

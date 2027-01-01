@@ -74,13 +74,12 @@ export const MenuIcons = () => {
           <div key={item.key} className="flex items-center justify-between">
             <div className="flex items-center space-x-2 text-neutral-400">
               {item.icon}
-              <span id={`submenu-icon-${item.key}`} className="text-neutral-300">
+              <span className="text-neutral-300">
                 {item.label ? t(item.label) : t(`${item.key}.title`)}
               </span>
             </div>
 
             <Switch
-              aria-labelledby={`submenu-icon-${item.key}`}
               value={!menuDisabledItems.includes(item.key)}
               onChange={() => updateItems(item.key)}
             />

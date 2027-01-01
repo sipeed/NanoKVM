@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"NanoKVM-Server/config"
 	"NanoKVM-Server/service/syslog"
 )
 
@@ -75,7 +74,7 @@ func TestCachedSyslogToolRevocation(t *testing.T) {
 	}
 	addr := reserved.LocalAddr().String()
 	reserved.Close()
-	logs := syslog.NewService(config.RemoteSyslog{Enabled: true, Listen: addr, Sources: []string{"127.0.0.1"}, ExposeToMCP: true})
+	logs := syslog.NewService(syslog.Config{Enabled: true, Listen: addr, Sources: []string{"127.0.0.1"}, ExposeToMCP: true})
 	defer logs.Close()
 	built := 0
 	handler := withSyslog(logs, func(tail *syslogReader) http.Handler {

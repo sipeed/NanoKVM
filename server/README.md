@@ -66,6 +66,7 @@ turn:
 
 This optional Go module is off by default. In **Settings → Remote syslog**, admins
 select one private IPv4 address on Wi-Fi, Ethernet, or USB (RNDIS or NCM) and a UDP port.
+Settings are stored in `/etc/kvm/remote-syslog.json`.
 Send one RFC 3164 or RFC 5424 message per datagram, up to 4096 bytes.
 **A blank sender list accepts any IPv4 sender that can reach the port.**
 Use a trusted network. UDP syslog is unencrypted and unauthenticated.
@@ -84,17 +85,7 @@ Use a trusted network. UDP syslog is unencrypted and unauthenticated.
 ### Direct delivery over USB (RNDIS or NCM)
 
 On a separate USB subnet, assign NanoKVM `10.0.0.10/24` and the host `10.0.0.20/24`.
-Configure the receiver in Settings or add this to `/etc/kvm/server.yaml` and restart NanoKVM-Server.
-
-```yaml
-remoteSyslog:
-    enabled: true
-    listen: "10.0.0.10:5514"
-    sources: ["10.0.0.20"]
-    persist: false
-    exposeToMCP: false
-```
-
+In **Settings → Remote syslog**, listen on `10.0.0.10:5514` and allow `10.0.0.20`.
 Forward UDP syslog to `10.0.0.10:5514`. On Linux, test with util-linux.
 
 ```sh

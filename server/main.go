@@ -67,7 +67,7 @@ func initialize() *syslog.Service {
 	// is stale.
 	diskfs.CleanupStale()
 
-	logs := syslog.NewService(config.GetInstance().RemoteSyslog)
+	logs := syslog.Open()
 
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)

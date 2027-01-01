@@ -40,7 +40,7 @@ func TestSyslogPermissions(t *testing.T) {
 		return value
 	}
 	admin, reader := token("admin"), token("reader")
-	logs := syslog.NewService(config.RemoteSyslog{Listen: "10.0.0.1:5514", Sources: []string{"10.0.0.2"}})
+	logs := syslog.NewService(syslog.Config{Listen: "10.0.0.1:5514", Sources: []string{"10.0.0.2"}})
 	defer logs.Close()
 	r := gin.New()
 	syslogRouter(r, logs)

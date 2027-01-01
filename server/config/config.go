@@ -46,7 +46,9 @@ func SetTerminalSessionsConfig(value int) error {
 	terminalConfigMu.Lock()
 	defer terminalConfigMu.Unlock()
 
-	if err := Update(func(c *Config) { c.Terminal.MaxSessions = value }); err != nil {
+	conf := *GetInstance()
+	conf.Terminal.MaxSessions = value
+	if err := Write(&conf); err != nil {
 		return err
 	}
 	instance.Terminal.MaxSessions = value

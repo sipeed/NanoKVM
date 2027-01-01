@@ -15,8 +15,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-
-	"NanoKVM-Server/config"
 )
 
 const (
@@ -44,9 +42,8 @@ type Receiver struct {
 	next    int
 }
 
-// Start binds the configured UDP socket. A disabled receiver is nil, for
-// which Close and MCPTail are both safe.
-func Start(cfg config.RemoteSyslog) (*Receiver, error) {
+// Start binds the configured UDP socket. A disabled receiver is nil and safe to close.
+func Start(cfg Config) (*Receiver, error) {
 	if !cfg.Enabled {
 		return nil, nil
 	}
@@ -64,28 +61,28 @@ func Start(cfg config.RemoteSyslog) (*Receiver, error) {
 	return start(cfg, addr, conn, sources), nil
 }
 
-func validate(cfg config.RemoteSyslog) (netip.AddrPort, map[netip.Addr]bool, error) {
+func validate(cfg Config) (netip.AddrPort, map[netip.Addr]bool, error) {
 	addr, err := netip.ParseAddrPort(cfg.Listen)
 	if err != nil || !localIPv4(addr.Addr()) || addr.Port() == 0 {
-		return addr, nil, errors.New("remoteSyslog.listen requires a local private IPv4 address and UDP port")
+		return addr, nil, errors.New("expected a local private IPv4 address and UDP port")
 	}
 	// An explicit empty list permits every sender. Reject missing or null
 	// settings so an incomplete update cannot silently remove a restriction.
 	if cfg.Sources == nil {
-		return addr, nil, errors.New("remoteSyslog.sources is required (use [] to accept any IPv4 sender)")
+		return addr, nil, errors.New("sender list required (use [] to accept any IPv4 sender)")
 	}
 	sources := make(map[netip.Addr]bool, len(cfg.Sources))
 	for _, raw := range cfg.Sources {
 		ip, err := netip.ParseAddr(raw)
 		if err != nil || !localIPv4(ip) {
-			return addr, nil, errors.New("remoteSyslog.sources requires private IPv4 addresses")
+			return addr, nil, errors.New("senders must have private IPv4 addresses")
 		}
 		sources[ip] = true
 	}
 	return addr, sources, nil
 }
 
-func start(cfg config.RemoteSyslog, addr netip.AddrPort, conn *net.UDPConn, sources map[netip.Addr]bool) *Receiver {
+func start(cfg Config, addr netip.AddrPort, conn *net.UDPConn, sources map[netip.Addr]bool) *Receiver {
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &Receiver{addr: addr, cancel: cancel, done: make(chan struct{})}
 	r.configure(cfg, sources)
@@ -95,7 +92,7 @@ func start(cfg config.RemoteSyslog, addr netip.AddrPort, conn *net.UDPConn, sour
 
 // Keep the socket open when changing storage or visibility. Forget previous
 // senders' messages whenever the allowlist changes.
-func (r *Receiver) configure(cfg config.RemoteSyslog, sources map[netip.Addr]bool) {
+func (r *Receiver) configure(cfg Config, sources map[netip.Addr]bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if !maps.Equal(r.sources, sources) {
@@ -206,23 +203,6 @@ func (r *Receiver) receive(from netip.Addr, p []byte, now time.Time) {
 	if r.archive != nil {
 		r.archive.add(rec, pri%8 <= 2)
 	}
-}
-
-// Tail returns a snapshot of recent records, newest first.
-type Tail func() []Record
-
-// MCPTail gives the MCP server read-only access to live records when enabled.
-// It cannot read persisted data or change the receiver configuration.
-func (r *Receiver) MCPTail() Tail {
-	if r == nil {
-		return nil
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if !r.exposeToMCP {
-		return nil
-	}
-	return func() []Record { return r.recent(true) }
 }
 
 func (r *Receiver) recent(forMCP bool) []Record {

@@ -14,7 +14,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"NanoKVM-Server/config"
 	"NanoKVM-Server/proto"
 
 	"github.com/gin-gonic/gin"
@@ -24,22 +23,25 @@ import (
 // serialised so two archive writers can never operate on the same directory.
 type Service struct {
 	mu       sync.RWMutex
-	cfg      config.RemoteSyslog
+	cfg      Config
 	receiver *Receiver
-	save     func(config.RemoteSyslog) error
+	save     func(Config) error
 	closed   bool
 	reading  atomic.Bool
 	readPage func(context.Context, string, Query) (Page, error)
 }
 
-func NewService(cfg config.RemoteSyslog) *Service {
+func NewService(cfg Config) *Service {
 	receiver, err := Start(cfg)
 	if err != nil {
 		log.Printf("remote syslog disabled: %v", err)
 	}
-	return &Service{cfg: cfg, receiver: receiver, readPage: readArchive, save: func(next config.RemoteSyslog) error {
-		return config.Update(func(conf *config.Config) { conf.RemoteSyslog = next })
-	}}
+	return &Service{
+		cfg:      cfg,
+		receiver: receiver,
+		readPage: readArchive,
+		save:     func(next Config) error { return saveConfig(configFile, next) },
+	}
 }
 
 func (s *Service) Close() {
@@ -50,7 +52,7 @@ func (s *Service) Close() {
 	s.receiver = nil
 }
 
-func (s *Service) apply(cfg config.RemoteSyslog) error {
+func (s *Service) apply(cfg Config) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -157,7 +159,7 @@ func (s *Service) SetConfig(c *gin.Context) {
 		rsp.ErrRsp(c, -1, "invalid arguments")
 		return
 	}
-	cfg := config.RemoteSyslog{Enabled: *req.Enabled, Listen: req.Listen, Sources: req.Sources, Persist: req.Persist, ExposeToMCP: req.ExposeToMCP}
+	cfg := Config{Enabled: *req.Enabled, Listen: req.Listen, Sources: req.Sources, Persist: req.Persist, ExposeToMCP: req.ExposeToMCP}
 	if cfg.Sources == nil {
 		cfg.Sources = []string{}
 	}

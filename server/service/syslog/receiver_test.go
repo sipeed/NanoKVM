@@ -7,17 +7,15 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"NanoKVM-Server/config"
 )
 
 func TestDisabledAndInvalidConfiguration(t *testing.T) {
-	r, err := Start(config.RemoteSyslog{ExposeToMCP: true})
-	if err != nil || r != nil || r.MCPTail() != nil {
+	s := NewService(Config{ExposeToMCP: true})
+	defer s.Close()
+	if s.receiver != nil || s.MCPEnabled() || len(s.MCPRecords()) != 0 {
 		t.Fatal("disabled receiver should have no listener or MCP access")
 	}
-	r.Close()
-	for _, cfg := range []config.RemoteSyslog{
+	for _, cfg := range []Config{
 		{Listen: "0.0.0.0:514", Sources: []string{"10.0.0.1"}},
 		{Listen: "127.0.0.1:0", Sources: []string{"10.0.0.1"}},
 		{Listen: "127.0.0.1:514"},
@@ -43,14 +41,14 @@ func TestMixedSyslogDatagrams(t *testing.T) {
 	}
 	addr := conn.LocalAddr().(*net.UDPAddr)
 	conn.Close()
-	r, err := Start(config.RemoteSyslog{
+	r, err := Start(Config{
 		Enabled: true, Listen: addr.String(), Sources: []string{"10.0.0.1", "127.0.0.1"}, ExposeToMCP: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer r.Close()
-	if r.archive != nil || r.MCPTail() == nil {
+	if r.archive != nil {
 		t.Fatal("expected in-memory records only")
 	}
 	sender, err := net.DialUDP("udp4", nil, addr)
@@ -65,12 +63,11 @@ func TestMixedSyslogDatagrams(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	tail := r.MCPTail()
 	until := time.Now().Add(2 * time.Second)
-	for len(tail()) < 2 && time.Now().Before(until) {
+	for len(r.recent(true)) < 2 && time.Now().Before(until) {
 		time.Sleep(time.Millisecond)
 	}
-	got := tail()
+	got := r.recent(true)
 	if len(got) != 2 || got[0].Message != modern || got[1].Message != legacy || got[0].Source != "127.0.0.1" {
 		t.Fatalf("unexpected records: %+v", got)
 	}
@@ -83,10 +80,6 @@ func TestSourceFilterAndBoundedHistory(t *testing.T) {
 	a := netip.MustParseAddr("10.0.0.1")
 	b := netip.MustParseAddr("10.0.0.2")
 	r := &Receiver{sources: map[netip.Addr]bool{a: true, b: true}}
-	if r.MCPTail() != nil {
-		t.Fatal("MCP access must be opt-in")
-	}
-	r.exposeToMCP = true
 	now := time.Now()
 	r.receive(netip.MustParseAddr("10.0.0.3"), []byte("<34>unlisted"), now)
 	for _, p := range []string{"", "plain text", "<>", "<192>bad", "<x>bad", "<1234>bad", "<3>\r\n", "<5>\x00", "<0>" + strings.Repeat("x", maxDatagram)} {
@@ -99,6 +92,9 @@ func TestSourceFilterAndBoundedHistory(t *testing.T) {
 		r.receive(a, []byte(fmt.Sprintf("<191>%d", i)), now)
 	}
 	r.receive(b, []byte("<0>last"), now)
+	if len(r.recent(true)) != 0 {
+		t.Fatal("MCP access must be opt-in")
+	}
 	got := r.recent(false)
 	if len(got) != historySize || got[0].Source != b.String() || got[historySize-1].Message != "<191>1" {
 		t.Fatalf("bad ring order or sender: %+v", got)
