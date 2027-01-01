@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Button, Input, Modal, Spin, Tooltip } from 'antd';
+import { Alert, Button, Input, Modal, Segmented, Spin, Tooltip } from 'antd';
 import { useSetAtom } from 'jotai';
 import { LogsIcon, RefreshCcwIcon, SearchIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { getSyslogLogs, type SyslogRecord } from '@/api/syslog.ts';
+import { getSyslogLogs, type SyslogPage } from '@/api/syslog.ts';
 import { keyboardLockAtom } from '@/jotai/keyboard.ts';
 import { submenuOpenCountAtom } from '@/jotai/settings.ts';
 
@@ -46,76 +46,115 @@ export const Syslog = () => {
         destroyOnHidden
         onCancel={() => setOpen(false)}
       >
-        <RecentLogs />
+        <Logs />
       </Modal>
     </>
   );
 };
 
-const RecentLogs = () => {
+const Logs = () => {
   const { t } = useTranslation();
-  const [records, setRecords] = useState<SyslogRecord[]>([]);
+  const [mode, setMode] = useState('recent');
   const [filter, setFilter] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [cursors, setCursors] = useState<string[]>([]);
+  const [page, setPage] = useState<SyslogPage>();
   const [failed, setFailed] = useState(false);
-
-  async function refresh() {
-    setLoading(true);
-    setFailed(false);
-    try {
-      const rsp = await getSyslogLogs();
-      if (rsp.code !== 0) {
-        setFailed(true);
-        return;
-      }
-      setRecords(rsp.data.records ?? []);
-    } catch {
-      setFailed(true);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const archive = mode === 'archive';
+  const contains = archive ? filter.trim() : '';
 
   useEffect(() => {
-    refresh();
-  }, []);
+    const controller = new AbortController();
+    const { signal } = controller;
+    const cursor = cursors[cursors.length - 1];
+    setPage(undefined);
+    setFailed(false);
 
+    // Delay searches while typing so we do not scan the SD card for each key.
+    const timer = setTimeout(
+      async () => {
+        try {
+          const params = archive ? { cursor, contains: contains || undefined } : undefined;
+          const rsp = await getSyslogLogs(signal, params);
+          if (signal.aborted) return;
+          if (rsp.code === 0) setPage(rsp.data);
+          else setFailed(true);
+        } catch {
+          if (!signal.aborted) setFailed(true);
+        }
+      },
+      contains && !cursor ? 300 : 0
+    );
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [archive, contains, cursors]);
+
+  const loading = !page && !failed;
+  const records = page?.records ?? [];
   const query = filter.trim().toLowerCase();
-  const matches = records.filter(
-    (row) => row.source.includes(query) || row.message.toLowerCase().includes(query)
-  );
+  const matches = archive
+    ? records
+    : records.filter(
+        (row) => row.source.includes(query) || row.message.toLowerCase().includes(query)
+      );
+  const next = page?.nextCursor;
+  const placeholder = t(archive ? 'syslog.archiveFilter' : 'syslog.filter');
+
+  let emptyMessage = 'syslog.noMatches';
+  if (archive && next) emptyMessage = 'syslog.checkOlder';
+  else if (archive && !contains && !cursors.length) emptyMessage = 'syslog.noArchive';
+  else if (!archive && !records.length) emptyMessage = 'syslog.empty';
 
   return (
     <div className="space-y-3 pt-2">
-      <div className="flex items-center gap-2">
-        <Input
-          allowClear
-          aria-label={t('syslog.filter')}
-          placeholder={t('syslog.filter')}
-          prefix={<SearchIcon size={15} className="text-neutral-400" />}
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
+      <div className="flex items-center justify-between gap-2">
+        <Segmented
+          options={[
+            { value: 'recent', label: t('syslog.recent') },
+            { value: 'archive', label: t('syslog.archive') }
+          ]}
+          value={mode}
+          onChange={(value) => {
+            setMode(value);
+            setFilter('');
+            setCursors([]);
+          }}
         />
         <Button
           aria-label={t('syslog.refresh')}
           icon={<RefreshCcwIcon size={16} />}
           loading={loading}
-          onClick={refresh}
+          onClick={() => setCursors([])}
         >
           <span className="hidden sm:inline">{t('syslog.refresh')}</span>
         </Button>
       </div>
-      <div className="text-xs text-neutral-400">{t('syslog.description')}</div>
+      <Input
+        allowClear
+        aria-label={placeholder}
+        placeholder={placeholder}
+        prefix={<SearchIcon size={15} className="text-neutral-400" />}
+        maxLength={archive ? 80 : undefined}
+        value={filter}
+        onChange={(event) => {
+          setFilter(event.target.value);
+          if (archive) setCursors([]);
+        }}
+      />
+      <div className="text-xs text-neutral-400">
+        {t(archive ? 'syslog.archiveDescription' : 'syslog.description')}
+      </div>
+      {page?.incomplete && <Alert type="warning" message={t('syslog.incomplete')} />}
       <Spin spinning={loading}>
-        <div className="max-h-[55vh] min-h-32 overflow-y-auto rounded-lg bg-neutral-950/60 px-3">
+        <div className="max-h-[50vh] min-h-32 overflow-y-auto rounded-lg bg-neutral-950/60 px-3">
           {failed ? (
             <div className="py-8 text-center text-red-400" role="alert">
               {t('syslog.failed')}
             </div>
           ) : matches.length === 0 ? (
-            <div className="py-8 text-center text-neutral-400">
-              {!loading && t(records.length ? 'syslog.noMatches' : 'syslog.empty')}
-            </div>
+            <div className="py-8 text-center text-neutral-400">{!loading && t(emptyMessage)}</div>
           ) : (
             <ul className="m-0 list-none divide-y divide-neutral-700/60 p-0 font-mono text-xs">
               {matches.map(({ received, source, message }, index) => (
@@ -135,6 +174,16 @@ const RecentLogs = () => {
           )}
         </div>
       </Spin>
+      {archive && (cursors.length > 0 || next) && (
+        <div className="flex justify-between gap-2">
+          <Button disabled={!cursors.length} onClick={() => setCursors(cursors.slice(0, -1))}>
+            {t('syslog.newer')}
+          </Button>
+          <Button disabled={!next} onClick={() => next && setCursors([...cursors, next])}>
+            {t('syslog.older')}
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

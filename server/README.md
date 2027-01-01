@@ -65,9 +65,14 @@ turn:
 ## Remote syslog
 
 Admins can turn on the optional receiver in **Settings → Remote syslog**.
-Choose the device’s private IPv4 address, a UDP port, and the exact sender
-addresses. Changes apply immediately. Open **Remote syslog** on the desktop
-toolbar to see the latest 128 messages. Disabling reception clears this history.
+Choose the device’s private IPv4 address and a UDP port. List the sender
+addresses to restrict reception. **Leaving the field blank accepts any IPv4
+sender that can reach the port** (`sources: []` in YAML). Changes apply immediately.
+
+Open **Remote syslog** on the toolbar. Choose **Recent** for the latest 128
+messages or **Archive** to search saved messages. Use **Settings → Appearance
+→ Submenu Icons** to show or hide the icon. Disabling reception clears the
+in-memory history.
 
 The receiver is off by default. Storage and MCP access are independent options.
 For manual setup, add this section to `/etc/kvm/server.yaml` and restart NanoKVM-Server.
@@ -87,10 +92,15 @@ trusted network. UDP is unencrypted, can lose messages, and allows forged source
 - `persist` writes compressed JSON Lines to `/etc/kvm/remote-syslog/` every
   five minutes or 256 KiB. Critical messages trigger an earlier flush. The archive
   keeps up to 14 days, 16 MiB, or 32 files, leaving 64 MiB free.
-- With `exposeToMCP` and MCP mode enabled, any MCP key holder can use
-  `cube_syslog_tail` to search recent messages by `source`, `contains`, and
-  `limit` (1–50, default 20). Neither interface reads archived files.
-  Messages may contain secrets or untrusted instructions.
+- With `exposeToMCP` and MCP mode enabled, any MCP key holder can read recent
+  and saved messages. Logs may contain secrets or untrusted instructions.
+
+`cube_syslog_tail` searches recent messages by default. Set `archive: true`
+to search saved batches. Both modes accept `source` (sender IPv4 address),
+`contains` (case-insensitive text), and `limit` (1–50, default 20).
+Archive searches read a limited amount per page. Pass `nextCursor` back as
+`cursor` with the same filters, even on empty pages, until it is absent.
+`incomplete: true` means some saved data could not be read.
 
 ### Direct delivery over USB (RNDIS or NCM)
 

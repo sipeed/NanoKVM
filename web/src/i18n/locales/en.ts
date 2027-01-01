@@ -443,12 +443,22 @@ const en = {
     },
     syslog: {
       title: 'Remote syslog',
+      recent: 'Recent',
+      archive: 'Archive',
+      archiveDescription:
+        'Saved messages, newest first. New messages can take up to five minutes to appear.',
+      archiveFilter: 'Search saved messages',
+      noArchive: 'No saved messages. Check SD card logging in Settings.',
+      checkOlder: 'No matches on this page. Try older messages.',
+      incomplete: 'Some saved messages could not be read.',
+      newer: 'Newer',
+      older: 'Older',
       description: 'Latest 128 messages, newest first. Times are local.',
       filter: 'Filter by sender or message',
       refresh: 'Refresh',
       empty: 'No messages yet. Check Remote syslog in Settings.',
       noMatches: 'No matching messages.',
-      failed: 'Could not load recent messages.'
+      failed: 'Could not load messages.'
     },
     settings: {
       title: 'Settings',
@@ -459,14 +469,18 @@ const en = {
           'Use a trusted network. UDP messages are unencrypted and sender addresses can be forged.',
         listen: 'NanoKVM IPv4 address and UDP port',
         sources: 'Allowed sender IPv4 addresses',
+        anySource: 'Any IPv4 address',
+        sourcesDesc:
+          'Leave blank to accept messages from any IPv4 address that can reach this port.',
         persist: 'Save logs to the SD card',
         persistDesc: 'Keep compressed logs for up to 14 days or 16 MiB.',
-        exposeToMCP: 'Share recent logs with MCP',
-        exposeToMCPDesc: 'When MCP is enabled, anyone with its API key can read recent messages.',
+        exposeToMCP: 'Share logs with MCP',
+        exposeToMCPDesc:
+          'When MCP is enabled, anyone with its API key can read recent and saved messages.',
         save: 'Save',
         invalidListen: 'Enter a local IPv4 address and a port from 1 to 65535.',
         invalidSources:
-          'Enter one or more private IPv4 addresses, separated by commas or line breaks.',
+          'Enter private IPv4 addresses separated by commas or line breaks, or clear the field.',
         loadFailed: 'Could not load syslog settings.',
         saveFailed: 'Could not save settings. Check the address and port.'
       },

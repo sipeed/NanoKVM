@@ -82,7 +82,7 @@ export const SyslogSettings = () => {
       setError('settings.syslog.invalidListen');
       return;
     }
-    if (config.enabled && (!sources.length || !sources.every(localIPv4))) {
+    if (config.enabled && config.sources !== '' && (!sources.length || !sources.every(localIPv4))) {
       setError('settings.syslog.invalidSources');
       return;
     }
@@ -137,13 +137,17 @@ export const SyslogSettings = () => {
               <label htmlFor="syslog-sources">{t('settings.syslog.sources')}</label>
               <Input.TextArea
                 id="syslog-sources"
+                aria-describedby="syslog-sources-help"
                 value={config.sources}
                 disabled={saving}
-                placeholder="10.0.0.20, 10.0.0.21"
+                placeholder={t('settings.syslog.anySource')}
                 autoSize={{ minRows: 1, maxRows: 4 }}
                 status={error === 'settings.syslog.invalidSources' ? 'error' : undefined}
                 onChange={(event) => update({ sources: event.target.value })}
               />
+              <div id="syslog-sources-help" className="text-xs text-neutral-400">
+                {t('settings.syslog.sourcesDesc')}
+              </div>
             </div>
 
             <div className="divide-y divide-neutral-700/50 rounded-xl bg-neutral-800/50 px-4">

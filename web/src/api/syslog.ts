@@ -22,6 +22,20 @@ export function setSyslogConfig(config: SyslogConfig) {
   return http.post('/api/syslog/config', config);
 }
 
-export function getSyslogLogs() {
-  return http.get('/api/syslog/logs');
+export type SyslogPage = {
+  records: SyslogRecord[];
+  nextCursor?: string;
+  incomplete?: boolean;
+};
+
+export function getSyslogLogs(
+  signal: AbortSignal,
+  archive?: { cursor?: string; contains?: string }
+) {
+  return http.request({
+    method: 'get',
+    url: '/api/syslog/logs',
+    params: archive && { archive: true, limit: 50, ...archive },
+    signal
+  });
 }
