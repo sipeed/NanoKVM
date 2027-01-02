@@ -22,10 +22,11 @@ func Connect(c *gin.Context) {
 	c.Header("Pragma", "no-cache")
 	c.Header("X-Server-Date", time.Now().Format(time.RFC1123))
 
-	streamer.AddClient(c)
-	defer streamer.RemoveClient(c)
+	client := newClient()
+	streamer.addClient(client)
+	defer streamer.removeClient(client)
 
-	<-c.Request.Context().Done()
+	client.serve(c)
 }
 
 func GetLatestFrame() (LatestFrame, bool) {
